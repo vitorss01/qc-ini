@@ -88,7 +88,7 @@ def tabela_plano(wb):
     cab = [str(c.Name) for c in lo.ListColumns]
     linhas = [list(r) for r in lo.DataBodyRange.Value]
     classes = [str(r[cab.index('Classificacao')] or '') for r in linhas]
-    if 'Ruim' in classes and 'Inaceitável' in classes:
+    if ('Ruim' in classes and 'Inaceitável' in classes) or classes.count('Insatisfatório') == 2:    # ADR-104
         return lo, cab
     if VELHA not in classes:
         raise SystemExit(f'tblPlanoQC_Sigma sem a faixa "{VELHA}": {classes} -- nada foi salvo')

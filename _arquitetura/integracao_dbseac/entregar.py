@@ -58,7 +58,8 @@ ARQ = {'Hematologia': 'QC_Hematologia.xlsm', 'Bioquimica': 'QC_Bioquimica.xlsm'}
 SUITES_DO_LOTE = ['qa_alvos_manual.py', 'qa_lotes_limites.py', 'qa_blocos_lote.py', 'qa_linhas_alvo.py',
                   'qa_varredura_lotes.py', 'qa_troca_lote.py', 'qa_lotes_auto.py', 'qa_westgard_sequencia.py',
                   'qa_graficos.py', 'qa_adr090.py',
-                  'qa_adr103.py']                          # entrega 49 (ADR-103): Sigma, varios analitos, Painel, bula
+                  'qa_adr103.py',                          # entrega 49 (ADR-103): Sigma, varios analitos, Painel, bula
+                  'qa_adr104.py']                          # entrega 50 (ADR-104): plano x classe, sem especificacao
 SUITES = ['qa_seguranca.py', 'qa_casos_extremos.py', 'qa_troca_lote.py', 'qa_lotes_auto.py',
           'qa_graficos.py', 'qa_incerteza.py', 'qa_desempenho.py', 'qa_final.py',
           'qa_etl_recebimento.py', 'qa_etl.py',          # ADR-066: QA-ETL-001, gate obrigatorio da camada de dados
@@ -180,6 +181,7 @@ def entregar(produto, modo, testar, pasta, origem=None):
               ('adr101', ['instalar_adr101.py', produto, alvo]),         # ADR-101: cor/classe do Sigma (6 faixas), piso 0
               ('adr102', ['instalar_adr102.py', produto, alvo]),         # ADR-102: alvos por periodo + referencia bula/Unity
               ('adr103', ['instalar_adr103.py', produto, alvo]),         # ADR-103: varios analitos, Painel, bula N114
+              ('adr104', ['instalar_adr104.py', produto, alvo]),         # ADR-104: plano x classe, sem especificacao
               ('blindagem', ['blindar_entrega.py', alvo])]
     for nome, args in passos:
         ok, fim = rodar(os.path.join(trab, f'{nome}.log'), AQUI, *args)

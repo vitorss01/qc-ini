@@ -57,6 +57,8 @@ def dependentes(e, ult):
         f = str(e.Range(f'{c}{LIN_TAB}').Formula)
         if f.startswith(f'=IF($K{LIN_TAB}="-","-",'):
             continue
+        if c == 'X' and f.startswith(f'=IF($K{LIN_TAB}="-",IF($I{LIN_TAB}=fonteSemEspec,'):   # ADR-104
+            continue
         if not f.startswith('='):
             raise SystemExit(f'Estatistica!{c}{LIN_TAB} sem formula: {f[:80]}')
         e.Range(f'{c}{LIN_TAB}:{c}{ult}').Formula = f'=IF($K{LIN_TAB}="-","-",{f[1:]})'

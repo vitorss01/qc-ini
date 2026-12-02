@@ -192,7 +192,9 @@ End Function
 
 
 ' Qual linha de tblPlanoQC_Sigma vale para este Sigma.
-' Faixa fechada embaixo e aberta em cima: Sigma_Min <= s < Sigma_Max.
+' ADR-104 (decisao do usuario, 02/12/2026): as fronteiras sao as da REGRA INSTITUCIONAL do Sigma (ADR-103):
+' 4,00 fica na faixa 3-4 (Marginal) e 5,00 na faixa 4-5 (Bom); nas outras, Sigma_Min <= s < Sigma_Max.
+' A mesma conta esta em Cfg_PlanoQC!B2 (instalar_adr104): mudar aqui e mudar la.
 Private Function LinhaDoPlano(ByVal sigma As Variant) As Long
     LinhaDoPlano = 0
     If Not EhNumero(sigma) Then Exit Function
@@ -205,12 +207,22 @@ Private Function LinhaDoPlano(ByVal sigma As Variant) As Long
     d = ws.Range(ws.Cells(CFG_R0, 1), ws.Cells(CFG_RN, P_NCOL)).Value
     For i = 1 To UBound(d, 1)
         If EhNumero(d(i, P_SMIN)) And EhNumero(d(i, P_SMAX)) Then
-            If s >= CDbl(d(i, P_SMIN)) And s < CDbl(d(i, P_SMAX)) Then
+            If PassouDa(s, CDbl(d(i, P_SMIN))) And Not PassouDa(s, CDbl(d(i, P_SMAX))) Then
                 LinhaDoPlano = CFG_R0 + i - 1
                 Exit Function
             End If
         End If
     Next i
+End Function
+
+
+' s passou da fronteira f? Em 4 e 5 a fronteira pertence a faixa de BAIXO (ADR-103/104); nas outras, a de cima.
+Private Function PassouDa(ByVal s As Double, ByVal f As Double) As Boolean
+    If f = 4# Or f = 5# Then
+        PassouDa = (s > f)
+    Else
+        PassouDa = (s >= f)
+    End If
 End Function
 
 
