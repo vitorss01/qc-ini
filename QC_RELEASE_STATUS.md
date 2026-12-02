@@ -51,6 +51,17 @@ manager não reexecutou). Revisão do diff e da cadeia do `entregar.py` pelo rel
 Retomada do `adr101` em diante na mesma pasta, com árvore limpa de `d01bc76` e as mesmas 23 suítes; a troca usa
 `trocar_producao.py --direcionada`.
 
+### Fila depois da 50: Estatística igual ao Painel (decisão do usuário, 02/12/2026) — NÃO INICIADO
+
+"A estatística deverá refletir exatamente o que está no painel e portanto modificar o ano também"; executar no **final da
+fila**, depois da troca da 50 e da validação do Tester. Autoriza mudar o filtro (seleção dos dados), não as fórmulas.
+- **P1 proposto (Hema):** Painel no lote 625311 e Estatística em B3/D3 = 2025, sem dados desse lote; a tela sai vazia.
+  Substitui a pendência "o usuário ajusta Ano De/Até para 2026" e amplia a OC-0048 (que só avisava).
+- **Hoje:** a Hema lê anos inteiros de B3/D3 (`mEstatistica.AtualizarEstatisticaAba`); o Painel filtra por data em G3/G4.
+  "Exatamente" inclui período parcial dentro do ano: trocar só o ano não basta nesse caso.
+- **Conferir na Bio:** ela tem outra lógica (visão em B4, ano em D4, período em B5/D5, lote em H4).
+- **Exige:** ADR-105, oráculo independente (n, média, DP e CV do Painel = Estatística, por nível), gate nos dois produtos.
+
 ### Pendências da entrega 50
 
 - **P0:** nenhuma conhecida.
