@@ -3,7 +3,70 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
-## Release: entrega 49 — EM PRODUÇÃO NOS DOIS PRODUTOS (atualizado em 27/11/2026 11:45)
+## Release: entrega 50 (ADR-104) — EM ANDAMENTO, SEM APROVAÇÃO (atualizado em 02/12/2026)
+
+**Fase:** ETAPA 6 (validação integrada). Código no commit `6798c55` (pai `fdafbec`). O gate dos dois produtos está rodando
+(`_entrega_2026-12-02_1049`, `--direcionada`, 23 suítes). **Pendentes: o resultado do gate e a validação do Tester.** Bio e
+Hema continuam na entrega 49 até a troca. Nada aqui declara a entrega 50 aprovada.
+
+Mudança de escopo decidida pelo dono em 02/12/2026, durante o freeze (ADR-104):
+
+| Mudança | Classificação | Motivo |
+|---|---|---|
+| Plano de CQ nas fronteiras da classe: 4,00 = Marginal, 5,00 = Bom (opção A) | P1, corrigida no código | classe e regra sugerida divergiam no mesmo Sigma; decisão de regra do dono, com oráculo próprio no qa_adr104 |
+| "Insatisfatório" no retorno do Sigma (Bio, Hema, Imunologia) | P2, corrigida no código | só rótulo; nenhum cálculo |
+| ESPQ FONTE "Sem especificação do CLIA ou VB" | escopo novo autorizado (seria P3) | escolha do profissional; nenhum analito muda na instalação |
+
+As regras que o motor executa, o cálculo do Sigma, o N e o run size não mudam.
+
+**Evidência até agora:** qa_adr104 10 PASS / 0 FAIL em cópia, nos dois produtos (informado pelo Claude principal; o release
+manager não reexecutou). Revisão do diff e da cadeia do `entregar.py` pelo release manager, só por leitura de código.
+
+**Base em produção:**
+
+| Produto | Estado | sha256 | Backup anterior |
+|---|---|---|---|
+| Imunologia | ADR-104 §2 (só rótulo), desde 02/12 10:48, por `imuno_insatisfatorio.py` | `6bce246b711bd53a…` (1.655.134 bytes; conferido) | `_backup_pre_integracao_2026-12-02_1048` (sha `fd7631ea523ce551…`, conferido) |
+| Bioquímica e Hematologia | entrega 49 (tabela na seção da 49) | — | — |
+
+### Resolvidas por decisão do usuário (02/12/2026)
+
+- Plano de CQ em σ = 4,00 e 5,00: opção A, alinhar as fronteiras (em produção só depois do gate).
+- Tarefa 5 "INADEQUADO": "Insatisfatório" em todas as exibições e arquivos de controle (Imunologia feita; Bio e Hema na 50).
+- Cores da aba Analitos: mantidas as 3 cores (BK-27 sem execução prevista).
+- Metas: não existe meta interna; só CLIA, variação biológica ou fabricante.
+- Analito sem especificação (OC-0015, RDW e outros): o profissional escolhe a opção nova, depois da troca.
+
+### Pendências da entrega 50
+
+- **P0:** nenhuma conhecida.
+- **P1 proposto, de dado/critério (não é código; já existia antes da 50): ETp "CLIA" divergente do 42 CFR.** Tabela no
+  ADR-104 §5, **aguardando autorização do usuário**; nada foi alterado. Nos 13 analitos da Bio o cadastro é mais largo
+  que o percentual do CFR, o que tende a superestimar o Sigma e a sugerir menos regras (onde há limite absoluto, depende
+  do nível). Em WBC e PLT (Hema, OC-0016) o cadastro é mais estreito. Antes de cadastrar, conferir a Bio na edição
+  oficial. O gate exige 0 P1: a declaração de RC precisa da correção autorizada ou do aceite registrado como limitação.
+- **P2, D-50-1:** em `instalar_adr068.py`, a `fumaca()` (linha 152) exige "-" também em X. Depois que alguém escolher
+  "Sem especificação do CLIA ou VB", X mostra as regras, e a entrega seguinte para no passo `sem_etp` (sem tocar a
+  produção). Não afeta o uso diário, nem o gate em curso se nenhum analito usa a opção. Correção mínima: a mesma exceção
+  do I14 do `qa_incerteza.py`, depois que o gate terminar e antes da próxima entrega. Teste: em cópia com a 50 instalada e
+  um analito com a opção, rodar a cadeia inteira (o I01 do qa_adr104 só chama `dependentes()`, não a `fumaca()`).
+- **P2, D-50-2 (documentação):** `GUIA_DE_USO.md`, seção 4 (coluna S), sem a opção nova; linhas 299–312 ainda com
+  "Ruim/Inaceitável" e 6 faixas (desatualizado desde o ADR-103).
+- **P2, D-50-3 (repositório público):** `QC_Imunologia.xlsm` é rastreado pelo git e agora aparece modificado; há outros 4
+  `.xlsm` antigos rastreados. **Não incluir a Imunologia no próximo commit** (não usar `git add -A` nem `commit -a`).
+  Tirar do índice e tratar o histórico é decisão do usuário. A pasta `_backup_pre_inativacao_*` também não está no
+  `.gitignore`.
+- **Faixas da Imunologia:** seguem ≥ 6 / ≥ 4 / 3–4 / < 3 (σ = 4 é Bom; na regra institucional é Marginal). Adotar a regra
+  inteira depende do usuário.
+- **Ano da Estatística da Hema:** Ano De/Até em 2025 com o lote 625311 sem dados nesse ano; o usuário ajusta para 2026.
+- Seguem valendo as demais pendências da seção da entrega 49.
+
+### Próxima ação objetiva
+
+Ler o resultado do gate (`%TEMP%\qcw\entrega50.log`). Se passar: registrar sha e backup no MANIFESTO e chamar o Tester. Se
+uma suíte falhar: classificar antes de alterar qualquer coisa.
+
+## Histórico: entrega 49 — em produção nos dois produtos desde 27/11/2026 (base atual até a troca da 50)
 
 **Fase:** a ETAPA 7 está concluída. O relatório é
 `_arquitetura/agentes/relatorios/2026-11-27_RELEASE_entrega49.md`. Veredito: **QC_INI — RELEASE CANDIDATE APROVADO
@@ -14,7 +77,7 @@ A entrega 49 é o ADR-103, mudança de escopo autorizada pelo dono em 26/11 ("3.
 2. "Aplicar a vários analitos" (`frmAlvosLote` + `AplicarAlvosVarios`, mesmo núcleo do botão de um);
 3. Painel compacto (C4:D4 removido, H4:I4 mesclado, status por nível → coluna AB oculta, Classe Sigma em J);
 4. tabela de digitação da bula em N114 + "TRANSFERIR VALORES PARA REFERÊNCIA INICIAL";
-5. "INADEQUADO" (Bio Painel A57): **pendente de definição do usuário, nada alterado**.
+5. "INADEQUADO" (Bio Painel A57): nada alterado na 49; decidido em 02/12 (ADR-104, entrega 50).
 
 BI fora (BK-26). Produto: `355781e`, `c8137a3`. Só testes: `eb13620`, `a5a263b`. MANIFESTO: `b97bf3b`.
 Commits enviados ao remoto (até e865fcd e o registro da troca Bio).
@@ -45,8 +108,8 @@ Commits enviados ao remoto (até e865fcd e o registro da troca Bio).
 
 - **P0:** nenhuma. **P1:** nenhuma.
 - **Troca da Bio:** feita em 27/11 11:45. A 1ª tentativa (WinError 32, arquivo aberto) e a espera recusaram porque o laboratório gravou a produção às 09:16; gate Bio refeito sobre a produção atual, 26/26, troca com backup e sha (MANIFESTO).
-- **Achado para decisão do usuário (27/11):** a regra de Westgard sugerida (`tblPlanoQC_Sigma`, faixas `Min ≤ s < Max`) em σ = 4,00 e 5,00 exatos segue a faixa de cima, enquanto a classe segue o ADR-103 (4,00 Marginal, 5,00 Bom). Opções levadas: A) alinhar as fronteiras; B) registrar como limitação. Sem mudança até a resposta.
-- **Tarefa 5 "INADEQUADO":** aguarda a definição do usuário.
+- ~~Achado para decisão do usuário (27/11): regra sugerida × classe em σ = 4,00 e 5,00~~ decidido em 02/12: opção A (ADR-104 §1).
+- ~~Tarefa 5 "INADEQUADO"~~ decidida em 02/12: "Insatisfatório" (ADR-104 §2).
 - **Verificação visual (não é defeito conhecido):** Painel compacto (topo, J6:J9, H4:I4) e tabela N114 com o botão, nos
   dois produtos. Política sem captura de tela; qa_adr103 e o Tester provam a estrutura.
 - **Para o usuário/RT (configuração, não defeito):** a produção Hema está no lote 625311 com Estatística Ano De/Até
@@ -58,14 +121,10 @@ Commits enviados ao remoto (até e865fcd e o registro da troca Bio).
   (qa_fluxo_ceq Hema), BK-31 (V07 do Tester). Anteriores: BK-23 a BK-25 e demais.
 - **Fora da release técnica:** a aprovação do RT e da qualidade, uma etapa humana documentada.
 
-### Próxima ação objetiva
+### O que resta da 49
 
-1. **(Automático/Claude)** Conferir o resultado do script de troca da Bio: se trocou, registrar sha e backup no MANIFESTO;
-   se recusou (produção gravada), refazer o gate Bio (`entregar.py --direcionada` com as mesmas `--com`).
-2. **(Usuário)** Ajustar Ano De/Até da Estatística da Hema para 2026; conferir visualmente o Painel compacto e a N114;
-   definir a Tarefa 5.
-3. Push dos commits 355781e..b97bf3b (e da linha Bio do MANIFESTO) com o diff conferido: sem senha, caminho de rede,
-   `.xlsm` ou dados.
+**(Usuário)** Ajustar Ano De/Até da Estatística da Hema para 2026; conferir visualmente o Painel compacto e a N114.
+A troca da Bio, o MANIFESTO, o push e a definição da Tarefa 5 estão resolvidos.
 
 ## Histórico: entrega 48 (RC aprovado em 25/11/2026; Hema substituída pela 49 em 27/11, Bio até a troca)
 

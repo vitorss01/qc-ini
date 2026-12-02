@@ -149,7 +149,9 @@ def fumaca(wb, e, ult, produto):
         k = e.Range(f'K{r}').Value
         if k == '-':
             sem.append(str(an))
-            fora = [c for c in DEPENDENTES if e.Range(f'{c}{r}').Value != '-']
+            # ADR-104: com a fonte "Sem especificação do CLIA ou VB", X mostra todas as regras de Westgard
+            sem_esp = str(e.Range(f'I{r}').Value or '') == 'Sem especificação do CLIA ou VB'
+            fora = [c for c in DEPENDENTES if e.Range(f'{c}{r}').Value != '-' and not (c == 'X' and sem_esp)]
             if fora:
                 ruins.append((r, an, 'dependentes sem "-"', fora))
         elif isinstance(k, float):

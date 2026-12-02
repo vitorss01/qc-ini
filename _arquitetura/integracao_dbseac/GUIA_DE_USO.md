@@ -158,7 +158,10 @@ A antiga aba Analitos agora se chama **Especificações**. Ela guarda:
 A coluna **S** escolhe a especificação de cada analito:
 - **CLIA** usa a coluna K;
 - **VB** (variação biológica: CVi e CVg nas colunas O e P, desempenho na Q) usa a coluna R;
-- **FAB** usa a coluna M.
+- **FAB** usa a coluna M;
+- **Sem especificação do CLIA ou VB**: para o analito sem nenhuma das três. O ETp e o Sigma ficam "-", o plano de CQ
+  mostra **todas as regras de Westgard** e o Painel avisa. A frequência do CQ é definida pela equipe, fora do sistema. A
+  escolha é do profissional; nenhum analito muda sozinho (ADR-104).
 
 A coluna T mostra o ETp em uso. "-" = especificação não cadastrada, e nesse caso o Sigma fica "-".
 
@@ -298,18 +301,19 @@ fórmula (Bias, |Bias| e as de apoio) recusam digitação; se uma delas for sobr
 **Sigma.** Sigma = (ETp − |Bias|) / CV pooled. O "Sigma do plano" no Painel usa esse valor e avisa quando algum nível
 ficou sem Sigma.
 - O Sigma do Painel (I7..) é o **mesmo** da Estatística (coluna L). Quando |Bias| passa do ETp, o Sigma mostra **0**
-  (Inaceitável), nunca um número negativo (ADR-101).
-- **Cores e classe** (número e texto; Painel I e "Classe Sigma" em K, Estatística L e M). A legenda fica no Painel
+  (Insatisfatório), nunca um número negativo (ADR-101).
+- **Cores e classe** (número e texto; Painel I e "Classe Sigma" em J, Estatística L e M). A legenda fica no Painel
   (V5:X8, à direita da tabela do Westgard), com a regra de CQ sugerida de cada faixa; ela é só informativa e não muda as regras que rodam:
 
   | Sigma | Classe | Cor |
   |---|---|---|
-  | ≥ 6 | Classe mundial | verde-escuro |
-  | 5 a 6 | Excelente | verde |
-  | 4 a 5 | Bom | verde-claro |
-  | 3 a 4 | Marginal | amarelo |
-  | 2 a 3 | Ruim | vermelho-claro |
-  | < 2 | Inaceitável | vermelho-escuro |
+  | σ ≥ 6 | Excelente — Classe mundial | verde-escuro |
+  | 5 < σ < 6 | Excelente | verde |
+  | 4 < σ ≤ 5 | Bom | verde-claro |
+  | 3 ≤ σ ≤ 4 | Marginal | amarelo |
+  | σ < 3 | Insatisfatório | vermelho-escuro |
+
+  A regra de CQ sugerida segue as mesmas fronteiras: 4,00 usa a do Marginal e 5,00 a do Bom (ADR-104).
 
 **Ao registrar o CEQ** a janela avisa antes de gravar (ADR-099):
 - **avaliação não reconhecida** (ex.: "Adequado"): a amostra NÃO entra no bias; use a avaliação do relatório do
