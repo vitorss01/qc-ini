@@ -37,6 +37,20 @@ manager não reexecutou). Revisão do diff e da cadeia do `entregar.py` pelo rel
 - Metas: não existe meta interna; só CLIA, variação biológica ou fabricante.
 - Analito sem especificação (OC-0015, RDW e outros): o profissional escolhe a opção nova, depois da troca.
 
+- **Tarde de 02/12 — ETp "CLIA":** as especificações de cada analito são responsabilidade do usuário (CLIA primeiro, VB em
+  segundo; sem nenhuma, registrar "Sem especificação"). O sistema não corrige ETp. **O P1 de dado abaixo deixa de ser
+  pendência do sistema** e fica como conferência dos profissionais (tabela no ADR-104 §5).
+- **Analito sem especificação:** regras de controle definidas internamente pelo serviço (aviso do Painel ajustado).
+- **Imunologia:** não mexer mais; escopo só Hematologia e Bioquímica (as "Faixas da Imunologia" abaixo ficam encerradas).
+- **D-50-3:** `.xlsm` e CSV com dados do laboratório tirados do git (continuam no PC; `.gitignore`). O histórico ainda os
+  contém: falta o usuário tornar o repositório privado e trocar as senhas.
+
+### Gate de 02/12: 1ª tentativa parou no `adr101` (instalador, P1 de automação; produção intacta)
+
+`ShrinkToFit` em J7:J8/J9 de uma vez juntava as células mescladas do ADR-103. Corrigido em `d01bc76` (uma linha por vez).
+Retomada do `adr101` em diante na mesma pasta, com árvore limpa de `d01bc76` e as mesmas 23 suítes; a troca usa
+`trocar_producao.py --direcionada`.
+
 ### Pendências da entrega 50
 
 - **P0:** nenhuma conhecida.

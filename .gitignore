@@ -101,3 +101,8 @@ _backup_pre_atualizar_*/
 alvos_ciq_*.csv
 alvos_ciq_*.json
 _backup_pre_atualizar13s_*/
+
+# 02/12/2026 (decisao do usuario): planilhas e CSV com dados do laboratorio fora do git (continuam no PC)
+*.xlsm
+/_arquitetura/integracao_dbseac/estudos/*.csv
+/_arquitetura/src_hardening1/marco2_impacto_westgard.csv
