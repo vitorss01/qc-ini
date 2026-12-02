@@ -26,7 +26,7 @@ B2 = ('=IF(NOT(ISNUMBER($B$1)),0,SUMPRODUCT('
       '((($B$4:$B$9>$B$1)+($B$4:$B$9=$B$1)*(($B$4:$B$9=4)+($B$4:$B$9=5)))>0)*ROW($A$4:$A$9))-3)')
 B2_VELHA = '=IF(NOT(ISNUMBER($B$1)),0,SUMPRODUCT(($A$4:$A$9<=$B$1)*($B$4:$B$9>$B$1)*ROW($A$4:$A$9))-3)'
 F1 = f'=IFERROR(IF(INDEX(espFonte,MATCH(selAnalito,Especificações!$A${L0}:$A${L1},0))=$F$2,1,0),0)'
-AVISO = 'SEM ESPECIFICAÇÃO DO CLIA OU VB — usar todas as regras de Westgard; a frequência do CQ é definida pela equipe.'
+AVISO = 'SEM ESPECIFICAÇÃO DO CLIA OU VB — todas as regras de Westgard disponíveis; regras e frequência do CQ definidas pelo serviço.'
 
 
 def log(m):

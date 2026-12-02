@@ -160,7 +160,8 @@ A coluna **S** escolhe a especificação de cada analito:
 - **VB** (variação biológica: CVi e CVg nas colunas O e P, desempenho na Q) usa a coluna R;
 - **FAB** usa a coluna M;
 - **Sem especificação do CLIA ou VB**: para o analito sem nenhuma das três. O ETp e o Sigma ficam "-", o plano de CQ
-  mostra **todas as regras de Westgard** e o Painel avisa. A frequência do CQ é definida pela equipe, fora do sistema. A
+  mostra **todas as regras de Westgard** e o Painel avisa. As regras de controle adotadas e a frequência do CQ são
+  definidas internamente pelo serviço, fora do sistema. A
   escolha é do profissional; nenhum analito muda sozinho (ADR-104).
 
 A coluna T mostra o ETp em uso. "-" = especificação não cadastrada, e nesse caso o Sigma fica "-".

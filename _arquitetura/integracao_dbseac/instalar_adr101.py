@@ -177,8 +177,10 @@ def painel(wb, nlv, lo, cab):
         if str(p.Range(f'{K}{r}').Formula).replace(' ', '') != f.replace(' ', ''):
             p.Range(f'{K}{r}').Formula = f
             MUDANCAS.append(f'Painel {K}{r}')
-    p.Range(f'{K}7:{K}{ult}').ShrinkToFit = True
-    p.Range(f'{K}7:{K}{ult}').HorizontalAlignment = -4108
+    for r in range(7, ult + 1):                            # 02/12/2026: UMA linha por vez. No layout do ADR-103 a classe esta
+        m = p.Range(f'{K}{r}').MergeArea                   # em J:K mesclados, e ShrinkToFit em J7:J9 de uma vez junta tudo
+        m.ShrinkToFit = True                               # numa celula so (J7:K9) e apaga a classe dos outros niveis
+        m.HorizontalAlignment = -4108
     cores(p, f'I7:I{ult}', '$I7')
     cores(p, f'{K}7:{K}{ult}', '$I7')
     # legenda nas linhas 5 a 8, a direita da tabela do Westgard (V..X): os graficos ocupam a LARGURA DA JANELA a partir
