@@ -28,7 +28,7 @@ manager não reexecutou). Revisão do diff e da cadeia do `entregar.py` pelo rel
 |---|---|---|---|
 | Imunologia | ADR-104 §2 (só rótulo), desde 02/12 10:48, por `imuno_insatisfatorio.py` | `6bce246b711bd53a…` (1.655.134 bytes; conferido) | `_backup_pre_integracao_2026-12-02_1048` (sha `fd7631ea523ce551…`, conferido) |
 | Hematologia | **entrega 50**, desde 03/12 08:54 (23/23; falta o Tester) | `adb085090ae6dc0c…` (41.017.207 bytes) | `_backup_pre_integracao_2026-12-03_0854` (conferido) |
-| Bioquímica | entrega 49; troca barrada pelo qa_desempenho (A/B em curso) | `0e600d2fd263a855…` | — |
+| Bioquímica | **entrega 50**, desde 03/12 09:07 (23/23; falta o Tester) | `140f4e0754ef7341…` (36.715.364 bytes) | `_backup_pre_integracao_2026-12-03_0907` (conferido) |
 
 ### Resolvidas por decisão do usuário (02/12/2026)
 
@@ -57,7 +57,9 @@ Retomada do `adr101` em diante na mesma pasta, com árvore limpa de `d01bc76` e 
 - **Queda:** o PC desligou de forma inesperada em 02/12 à tarde (evento 41/6008). O gate parou na Hema com 19 de 23 suítes
   OK. Produção (49) e instalados conferidos por sha. Retomada: `retoma50b.py`, só as suítes sem OK.
 - **qa_desempenho da Bio falhou 2 vezes** (mediana do spinner 1.016 ms em 02/12 e 324 ms em 03/12; teto 300; a 49 dava 210).
-  **Não classificado.** Medição A/B da 49 e da 50 alternadas, na mesma janela, antes de decidir. O teto não muda.
+  **Classificado como ambiente** pela medição A/B (08:56–09:05, alternada, 3 de cada): a 50 passou 3/3 (medianas 235, 282,
+  225 ms) e a 49 passou 2/3 (208, 212, 257; máximo 628 na falha). A 50 pode ser 15 a 25 ms mais lenta, dentro do teto
+  (300). Suíte oficial repetida às 09:07: 5/0. O teto não mudou.
 - **Requisitos do usuário:** `_arquitetura/agentes/relatorios/2026-12-03_REQUISITOS.md` (222 itens; 25 lacunas reais:
   4 P1 são as próprias entregas 50 e 51, 7 P2, 14 P3). Dois P2 entram na 51 pelo ADR-106 (datas obrigatórias para gravar
   alvos; segundos nas data-hora).
