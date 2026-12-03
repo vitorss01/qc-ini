@@ -27,7 +27,8 @@ manager não reexecutou). Revisão do diff e da cadeia do `entregar.py` pelo rel
 | Produto | Estado | sha256 | Backup anterior |
 |---|---|---|---|
 | Imunologia | ADR-104 §2 (só rótulo), desde 02/12 10:48, por `imuno_insatisfatorio.py` | `6bce246b711bd53a…` (1.655.134 bytes; conferido) | `_backup_pre_integracao_2026-12-02_1048` (sha `fd7631ea523ce551…`, conferido) |
-| Bioquímica e Hematologia | entrega 49 (tabela na seção da 49) | — | — |
+| Hematologia | **entrega 50**, desde 03/12 08:54 (23/23; falta o Tester) | `adb085090ae6dc0c…` (41.017.207 bytes) | `_backup_pre_integracao_2026-12-03_0854` (conferido) |
+| Bioquímica | entrega 49; troca barrada pelo qa_desempenho (A/B em curso) | `0e600d2fd263a855…` | — |
 
 ### Resolvidas por decisão do usuário (02/12/2026)
 
