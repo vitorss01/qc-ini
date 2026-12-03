@@ -3,116 +3,73 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
-## Release: entrega 50 (ADR-104) — EM ANDAMENTO, SEM APROVAÇÃO (atualizado em 02/12/2026)
+## Release: entrega 50 (ADR-104) — em produção nos dois produtos desde 03/12/2026, RC aprovado com ressalvas
 
-**Fase:** ETAPA 6 (validação integrada). Código no commit `6798c55` (pai `fdafbec`). O gate dos dois produtos está rodando
-(`_entrega_2026-12-02_1049`, `--direcionada`, 23 suítes). **Pendentes: o resultado do gate e a validação do Tester.** Bio e
-Hema continuam na entrega 49 até a troca. Nada aqui declara a entrega 50 aprovada.
+**Fase:** ETAPA 7 concluída em 03/12/2026. Relatório: `_arquitetura/agentes/relatorios/2026-12-03_RELEASE_entrega50.md`.
+Veredito: **QC_INI — RELEASE CANDIDATE APROVADO PARA ENTREGA**, release técnica do código, com ressalvas (T50-1 e T50-2).
+Produto no commit `d01bc76`. Validação independente: `2026-12-03_TESTER_entrega50.md`.
 
-Mudança de escopo decidida pelo dono em 02/12/2026, durante o freeze (ADR-104):
-
-| Mudança | Classificação | Motivo |
-|---|---|---|
-| Plano de CQ nas fronteiras da classe: 4,00 = Marginal, 5,00 = Bom (opção A) | P1, corrigida no código | classe e regra sugerida divergiam no mesmo Sigma; decisão de regra do dono, com oráculo próprio no qa_adr104 |
-| "Insatisfatório" no retorno do Sigma (Bio, Hema, Imunologia) | P2, corrigida no código | só rótulo; nenhum cálculo |
-| ESPQ FONTE "Sem especificação do CLIA ou VB" | escopo novo autorizado (seria P3) | escolha do profissional; nenhum analito muda na instalação |
-
-As regras que o motor executa, o cálculo do Sigma, o N e o run size não mudam.
-
-**Evidência até agora:** qa_adr104 10 PASS / 0 FAIL em cópia, nos dois produtos (informado pelo Claude principal; o release
-manager não reexecutou). Revisão do diff e da cadeia do `entregar.py` pelo release manager, só por leitura de código.
-
-**Base em produção:**
+**Base em produção (sha conferido em 03/12 às 10:46):**
 
 | Produto | Estado | sha256 | Backup anterior |
 |---|---|---|---|
-| Imunologia | ADR-104 §2 (só rótulo), desde 02/12 10:48, por `imuno_insatisfatorio.py` | `6bce246b711bd53a…` (1.655.134 bytes; conferido) | `_backup_pre_integracao_2026-12-02_1048` (sha `fd7631ea523ce551…`, conferido) |
-| Hematologia | **entrega 50**, desde 03/12 08:54 (23/23; falta o Tester) | `adb085090ae6dc0c…` (41.017.207 bytes) | `_backup_pre_integracao_2026-12-03_0854` (conferido) |
-| Bioquímica | **entrega 50**, desde 03/12 09:07 (23/23; falta o Tester) | `140f4e0754ef7341…` (36.715.364 bytes) | `_backup_pre_integracao_2026-12-03_0907` (conferido) |
+| Hematologia | entrega 50, desde 03/12 08:54 | `adb085090ae6dc0c…` (41.017.207 bytes) | `_backup_pre_integracao_2026-12-03_0854` |
+| Bioquímica | entrega 50, desde 03/12 09:07 | `140f4e0754ef7341…` (36.715.364 bytes) | `_backup_pre_integracao_2026-12-03_0907` |
+| Imunologia | ADR-104 §2 (só rótulo), desde 02/12 10:48; **não mexer mais** | `6bce246b711bd53a…` (1.655.134 bytes) | `_backup_pre_integracao_2026-12-02_1048` |
 
-### Resolvidas por decisão do usuário (02/12/2026)
+### Critérios do gate (entrega 50)
 
-- Plano de CQ em σ = 4,00 e 5,00: opção A, alinhar as fronteiras (em produção só depois do gate).
-- Tarefa 5 "INADEQUADO": "Insatisfatório" em todas as exibições e arquivos de controle (Imunologia feita; Bio e Hema na 50).
-- Cores da aba Analitos: mantidas as 3 cores (BK-27 sem execução prevista).
-- Metas: não existe meta interna; só CLIA, variação biológica ou fabricante.
-- Analito sem especificação (OC-0015, RDW e outros): o profissional escolhe a opção nova, depois da troca.
-
-- **Tarde de 02/12 — ETp "CLIA":** as especificações de cada analito são responsabilidade do usuário (CLIA primeiro, VB em
-  segundo; sem nenhuma, registrar "Sem especificação"). O sistema não corrige ETp. **O P1 de dado abaixo deixa de ser
-  pendência do sistema** e fica como conferência dos profissionais (tabela no ADR-104 §5).
-- **Analito sem especificação:** regras de controle definidas internamente pelo serviço (aviso do Painel ajustado).
-- **Imunologia:** não mexer mais; escopo só Hematologia e Bioquímica (as "Faixas da Imunologia" abaixo ficam encerradas).
-- **D-50-3:** `.xlsm` e CSV com dados do laboratório tirados do git (continuam no PC; `.gitignore`). O histórico ainda os
-  contém: falta o usuário tornar o repositório privado e trocar as senhas.
-
-### Gate de 02/12: 1ª tentativa parou no `adr101` (instalador, P1 de automação; produção intacta)
-
-`ShrinkToFit` em J7:J8/J9 de uma vez juntava as células mescladas do ADR-103. Corrigido em `d01bc76` (uma linha por vez).
-Retomada do `adr101` em diante na mesma pasta, com árvore limpa de `d01bc76` e as mesmas 23 suítes; a troca usa
-`trocar_producao.py --direcionada`.
-
-### 03/12: queda do PC, desempenho da Bio e revisão dos requisitos
-
-- **Queda:** o PC desligou de forma inesperada em 02/12 à tarde (evento 41/6008). O gate parou na Hema com 19 de 23 suítes
-  OK. Produção (49) e instalados conferidos por sha. Retomada: `retoma50b.py`, só as suítes sem OK.
-- **qa_desempenho da Bio falhou 2 vezes** (mediana do spinner 1.016 ms em 02/12 e 324 ms em 03/12; teto 300; a 49 dava 210).
-  **Classificado como ambiente** pela medição A/B (08:56–09:05, alternada, 3 de cada): a 50 passou 3/3 (medianas 235, 282,
-  225 ms) e a 49 passou 2/3 (208, 212, 257; máximo 628 na falha). A 50 pode ser 15 a 25 ms mais lenta, dentro do teto
-  (300). Suíte oficial repetida às 09:07: 5/0. O teto não mudou.
-- **Requisitos do usuário:** `_arquitetura/agentes/relatorios/2026-12-03_REQUISITOS.md` (222 itens; 25 lacunas reais:
-  4 P1 são as próprias entregas 50 e 51, 7 P2, 14 P3). Dois P2 entram na 51 pelo ADR-106 (datas obrigatórias para gravar
-  alvos; segundos nas data-hora).
-- O P1 de ETp "CLIA" abaixo está **encerrado para o sistema** (decisão da tarde de 02/12).
-
-### Entrega 51 (ADR-105 e ADR-106): código escrito, NÃO executado no Excel, não commitado
-
-Depois da troca da 50 e do Tester. Escolher só o Ano = "Ano inteiro": **confirmado pelo usuário em 03/12**.
-
-**Senhas e repositório (decisão do usuário, 03/12):** "pode deixar assim como está sem senhas mesmo - quando concluir
-colocaremos". OC-0067/BK-05 fica para a conclusão do projeto; não tratar antes nem perguntar de novo.
-
-### Fila depois da 50: Estatística igual ao Painel (decisão do usuário, 02/12/2026) — histórico do pedido
-
-"A estatística deverá refletir exatamente o que está no painel e portanto modificar o ano também"; executar no **final da
-fila**, depois da troca da 50 e da validação do Tester. Autoriza mudar o filtro (seleção dos dados), não as fórmulas.
-- **P1 proposto (Hema):** Painel no lote 625311 e Estatística em B3/D3 = 2025, sem dados desse lote; a tela sai vazia.
-  Substitui a pendência "o usuário ajusta Ano De/Até para 2026" e amplia a OC-0048 (que só avisava).
-- **Hoje:** a Hema lê anos inteiros de B3/D3 (`mEstatistica.AtualizarEstatisticaAba`); o Painel filtra por data em G3/G4.
-  "Exatamente" inclui período parcial dentro do ano: trocar só o ano não basta nesse caso.
-- **Conferir na Bio:** ela tem outra lógica (visão em B4, ano em D4, período em B5/D5, lote em H4).
-- **Exige:** ADR-105, oráculo independente (n, média, DP e CV do Painel = Estatística, por nível), gate nos dois produtos.
+| Critério | Estado | Evidência |
+|---|---|---|
+| Suítes direcionadas | PASS | 23/23 por produto, em etapas (parada no `adr101` em 02/12, queda do PC, retomadas); logs em `_entrega_2026-12-02_1049` |
+| Cálculos e plano de CQ | VALIDADA | Tester, itens 1, 2 e 5, nos dois produtos |
+| "Sem especificação do CLIA ou VB" | **NAO_VALIDADA em parte** | item 3: só o topo do Painel falha (T50-2) |
+| Reinstalação com a opção salva | **NAO_VALIDADA** | item 4: para no 078 (T50-1); o 068 (D-50-1) passou |
+| Desempenho da Bio | PASS, com ressalva | falhou 2 vezes e passou na 3ª; A/B: 50 dentro dos tetos 3/3 (medianas 235, 282, 225 ms), 49 em 2/3. Classificado como ambiente; teto 300 ms mantido |
+| ATUALIZAR na produção com a 50 | **não observado** | em cópia, qa_sync e qa_etl OK; o sha da produção ainda era o da troca |
+| Proteção e recuperação | PASS | blindagem TRAVADO; sha dos backups conferido |
 
 ### Pendências da entrega 50
 
-- **P0:** nenhuma conhecida.
-- **P1 proposto, de dado/critério (não é código; já existia antes da 50): ETp "CLIA" divergente do 42 CFR.** Tabela no
-  ADR-104 §5, **aguardando autorização do usuário**; nada foi alterado. Nos 13 analitos da Bio o cadastro é mais largo
-  que o percentual do CFR, o que tende a superestimar o Sigma e a sugerir menos regras (onde há limite absoluto, depende
-  do nível). Em WBC e PLT (Hema, OC-0016) o cadastro é mais estreito. Antes de cadastrar, conferir a Bio na edição
-  oficial. O gate exige 0 P1: a declaração de RC precisa da correção autorizada ou do aceite registrado como limitação.
-- **P2, D-50-1:** em `instalar_adr068.py`, a `fumaca()` (linha 152) exige "-" também em X. Depois que alguém escolher
-  "Sem especificação do CLIA ou VB", X mostra as regras, e a entrega seguinte para no passo `sem_etp` (sem tocar a
-  produção). Não afeta o uso diário, nem o gate em curso se nenhum analito usa a opção. Correção mínima: a mesma exceção
-  do I14 do `qa_incerteza.py`, depois que o gate terminar e antes da próxima entrega. Teste: em cópia com a 50 instalada e
-  um analito com a opção, rodar a cadeia inteira (o I01 do qa_adr104 só chama `dependentes()`, não a `fumaca()`).
-- **P2, D-50-2 (documentação):** `GUIA_DE_USO.md`, seção 4 (coluna S), sem a opção nova; linhas 299–312 ainda com
-  "Ruim/Inaceitável" e 6 faixas (desatualizado desde o ADR-103).
-- **P2, D-50-3 (repositório público):** `QC_Imunologia.xlsm` é rastreado pelo git e agora aparece modificado; há outros 4
-  `.xlsm` antigos rastreados. **Não incluir a Imunologia no próximo commit** (não usar `git add -A` nem `commit -a`).
-  Tirar do índice e tratar o histórico é decisão do usuário. A pasta `_backup_pre_inativacao_*` também não está no
-  `.gitignore`.
-- **Faixas da Imunologia:** seguem ≥ 6 / ≥ 4 / 3–4 / < 3 (σ = 4 é Bom; na regra institucional é Marginal). Adotar a regra
-  inteira depende do usuário.
-- **Ano da Estatística da Hema:** Ano De/Até em 2025 com o lote 625311 sem dados nesse ano; o usuário ajusta para 2026.
-- Seguem valendo as demais pendências da seção da entrega 49.
+- **P0:** nenhuma conhecida. **P1:** nenhuma conhecida.
+- **T50-1 (P2, automação), entra na 51:** a fumaça do `instalar_adr078.py` lia J (Classe Sigma) em vez do status em AB e para
+  quando o Painel está em analito sem ETp. Nada é salvo. Corrigido no código (linha 485), **não validado no Excel**.
+- **T50-2 (P2, tela), entra na 51:** depois de mudar a ESPQ FONTE, o topo do Painel fica com o ETp antigo ou, na volta, com
+  Sigma "-" e nenhuma regra iluminada. A Estatística está certa. Corrigido no código (`mEstatistica.EspecificacaoMudou`,
+  `Especificacoes.cls`), **não validado no Excel**. **Contorno até a 51: ATUALIZAR DADOS depois de mudar a fonte.**
+- **T50-3 (P3, teórico):** BK-36.
+- **D-50-1:** resolvida no 068 (`af0ec96`; provada pelo Tester). O que resta da reinstalação é o T50-1.
+- **D-50-2:** resolvida (GUIA com a opção nova e as 5 faixas).
+- **D-50-3:** `.xlsm` e CSV com dados do laboratório fora do índice do git (`43b1b11`). O histórico ainda os contém: tratar
+  com o repositório privado e as senhas, na conclusão do projeto.
+- Seguem valendo as pendências da seção da entrega 49, menos o Ano da Estatística da Hema, que a 51 trata.
+
+### Decisões do usuário que continuam valendo (02 e 03/12)
+
+- Plano de CQ em σ = 4,00 e 5,00: opção A. "Insatisfatório" em todas as exibições do Sigma. Analitos: 3 cores (BK-27).
+- **ETp e especificações são responsabilidade dos profissionais** (CLIA, depois VB; sem nenhuma, "Sem especificação"). O
+  sistema não corrige ETp. A tabela de divergências do ADR-104 §5 fica para a conferência deles; não é pendência do sistema.
+- Analito sem especificação: as regras de controle são definidas internamente pelo serviço.
+- Imunologia encerrada; escopo só Hematologia e Bioquímica.
+- **Senhas e repositório (OC-0067/BK-05): só na conclusão do projeto.** Não tratar antes nem perguntar de novo.
+- A Estatística reflete o Painel e o filtro vale nas duas abas (ADR-105). Escolher só o Ano = "Ano inteiro".
+
+### Entrega 51 (ADR-105, ADR-106, T50-1 e T50-2): código escrito, sem gate, não commitado
+
+Inclui o filtro único Painel = Estatística, as datas obrigatórias para gravar alvos e os segundos nas data-hora. Requisitos:
+`2026-12-03_REQUISITOS.md` (o que não entrou: BK-35). O RC da 50 **não** cobre a 51.
 
 ### Próxima ação objetiva
 
-Ler o resultado do gate (`%TEMP%\qcw\entrega50.log`). Se passar: registrar sha e backup no MANIFESTO e chamar o Tester. Se
-uma suíte falhar: classificar antes de alterar qualquer coisa.
+**Testar a 51 em cópia, nos dois produtos**, e só depois o gate e o Tester. Para os T50-*, além de E06 e I02:
+1. reinstalar com a opção salva e o Painel nesse analito (Hema: cadeia inteira; Bio: no mínimo o 078);
+2. abrir um arquivo já salvo com a opção e voltar a fonte; CLIA → FAB → CLIA; CLIA → VB (Hema); trocar de analito no meio;
+3. editar a biblioteca anual e, na Bio, a coluna AR: valores, tempo e Ctrl+Z;
+4. qa_desempenho da Bio com o PC livre (a margem da 50 até o teto de 300 ms é pequena).
 
-## Histórico: entrega 49 — em produção nos dois produtos desde 27/11/2026 (base atual até a troca da 50)
+Em paralelo, sem bloquear: conferir no Sync_Log o 1º ATUALIZAR da produção com a 50.
+
+## Histórico: entrega 49 — em produção de 27/11 a 03/12/2026 (substituída pela 50)
 
 **Fase:** a ETAPA 7 está concluída. O relatório é
 `_arquitetura/agentes/relatorios/2026-11-27_RELEASE_entrega49.md`. Veredito: **QC_INI — RELEASE CANDIDATE APROVADO
@@ -128,7 +85,7 @@ A entrega 49 é o ADR-103, mudança de escopo autorizada pelo dono em 26/11 ("3.
 BI fora (BK-26). Produto: `355781e`, `c8137a3`. Só testes: `eb13620`, `a5a263b`. MANIFESTO: `b97bf3b`.
 Commits enviados ao remoto (até e865fcd e o registro da troca Bio).
 
-**Base em produção:**
+**Base da 49 (agora é o backup da 50):**
 
 | Produto | Estado | sha256 | Backup anterior |
 |---|---|---|---|
