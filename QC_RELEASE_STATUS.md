@@ -51,7 +51,22 @@ manager não reexecutou). Revisão do diff e da cadeia do `entregar.py` pelo rel
 Retomada do `adr101` em diante na mesma pasta, com árvore limpa de `d01bc76` e as mesmas 23 suítes; a troca usa
 `trocar_producao.py --direcionada`.
 
-### Fila depois da 50: Estatística igual ao Painel (decisão do usuário, 02/12/2026) — NÃO INICIADO
+### 03/12: queda do PC, desempenho da Bio e revisão dos requisitos
+
+- **Queda:** o PC desligou de forma inesperada em 02/12 à tarde (evento 41/6008). O gate parou na Hema com 19 de 23 suítes
+  OK. Produção (49) e instalados conferidos por sha. Retomada: `retoma50b.py`, só as suítes sem OK.
+- **qa_desempenho da Bio falhou 2 vezes** (mediana do spinner 1.016 ms em 02/12 e 324 ms em 03/12; teto 300; a 49 dava 210).
+  **Não classificado.** Medição A/B da 49 e da 50 alternadas, na mesma janela, antes de decidir. O teto não muda.
+- **Requisitos do usuário:** `_arquitetura/agentes/relatorios/2026-12-03_REQUISITOS.md` (222 itens; 25 lacunas reais:
+  4 P1 são as próprias entregas 50 e 51, 7 P2, 14 P3). Dois P2 entram na 51 pelo ADR-106 (datas obrigatórias para gravar
+  alvos; segundos nas data-hora).
+- O P1 de ETp "CLIA" abaixo está **encerrado para o sistema** (decisão da tarde de 02/12).
+
+### Entrega 51 (ADR-105 e ADR-106): código escrito, NÃO executado no Excel, não commitado
+
+Depois da troca da 50 e do Tester. Escolher só o Ano = "Ano inteiro" aguarda o sim do usuário (bloqueia só a troca).
+
+### Fila depois da 50: Estatística igual ao Painel (decisão do usuário, 02/12/2026) — histórico do pedido
 
 "A estatística deverá refletir exatamente o que está no painel e portanto modificar o ano também"; executar no **final da
 fila**, depois da troca da 50 e da validação do Tester. Autoriza mudar o filtro (seleção dos dados), não as fórmulas.
