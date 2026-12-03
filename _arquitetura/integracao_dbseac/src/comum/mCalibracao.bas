@@ -118,7 +118,7 @@ Public Function RegistrarCalibracaoPorId(ByVal id As String, Optional ByVal linh
     Application.EnableEvents = False
     prot = mSeguranca.LiberarEscrita(ws)
     ws.Cells(r, C_DATA).Value = dh
-    ws.Cells(r, C_DATA).NumberFormat = "dd/mm/yyyy hh:mm"
+    ws.Cells(r, C_DATA).NumberFormat = "dd/mm/yyyy hh:mm:ss"
     ws.Cells(r, C_ANALITO).Value = CStr(p(2))
     ws.Cells(r, C_NIVEL).Value = "Todos"
     ws.Cells(r, C_CORRIDA).Value = CStr(p(6))
@@ -317,6 +317,9 @@ Public Function AcrescentarLinha() As Long
     Application.EnableEvents = False
     prot = mSeguranca.LiberarEscrita(ws)
     Set lr = lo.ListRows.Add
+    ' 03/12/2026 (qa_adr087 R02): a linha nova herdava da tabela m/d/yyyy e o registro de 03/12 aparecia 12/3/2026
+    ' (producao 50). A data digitada e so data; o registro pelo ID regrava com hh:mm:ss (RegistrarCalibracaoPorId).
+    lr.Range.Cells(1, C_DATA).NumberFormat = "dd/mm/yyyy"
     AcrescentarLinha = lr.Range.Row
     mSeguranca.RestaurarProtecao ws, prot
     Application.EnableEvents = ev

@@ -393,15 +393,18 @@ def executar(produto, caminho, saida):
 
             def conf_hema(rot):
                 b4 = txt(est.Range('B4').Value)
-                a_de, a_ate = int(est.Range('B3').Value), int(est.Range('D3').Value)
+                # ADR-105: o periodo e o do Painel (G3/G4), por dia; vazio = sem limite
+                g3_, g4_ = p.Range('G3').Value, p.Range('G4').Value
+                a_de, a_ate = (x.replace(tzinfo=None).date() if hasattr(x, 'year') else None for x in (g3_, g4_))
                 linha = estat().get(f'{an_l}|1', {})
                 vals = [x['RESULTADO'] for x in fin if x['PARTICIPA_ESTATISTICA'] == 'SIM' and txt(x['ANALITO']) == an_l
                         and txt(x['LOTE']) == b4 and int(x['NIVEL']) == 1 and hasattr(x['DATA'], 'year')
-                        and a_de <= x['DATA'].year <= max(a_de, a_ate) and txt(x['EQUIPAMENTO']).upper() == eq_pad.upper()]
+                        and (a_de is None or x['DATA'].date() >= a_de) and (a_ate is None or x['DATA'].date() <= a_ate)
+                        and txt(x['EQUIPAMENTO']).upper() == eq_pad.upper()]
                 n, m, s, cv = desc(vals)
                 ok = (linha.get('C') == n if n else linha.get('C') in (0, None, '')) and \
                     (n == 0 or perto(linha.get('D'), m)) and (n < 2 or (perto(linha.get('E'), s) and perto(linha.get('F'), cv)))
-                ev_l[rot] = {'B4': b4, 'anos': (a_de, a_ate), 'estat_C_F': [linha.get(c) for c in 'CDEF'],
+                ev_l[rot] = {'B4': b4, 'periodo': (str(a_de), str(a_ate)), 'estat_C_F': [linha.get(c) for c in 'CDEF'],
                              'independente': (n, m, s, cv)}
                 return ok
 
@@ -427,32 +430,34 @@ def executar(produto, caminho, saida):
                 tela(an_l, lt_l, eq_l, di_l, df_l)
                 ok_l = conf_bio('H3 = ' + lt_l, lt_l) and ok_l
             else:
-                b3_0, d3_0 = est.Range('B3').Value, est.Range('D3').Value
-                tela(an_l, lt2, eq_l, di_l, df_l)                     # so troca o lote; anos como estavam
-                ok_l = conf_hema(f'H3 = {lt2} (anos {b3_0}/{d3_0})')
+                tela(an_l, lt2, eq_l, di_l, df_l)                     # so troca o lote
+                q.run('mEstatistica.FiltroMudou')                     # tela() escreve De/Ate com eventos desligados
+                ok_l = conf_hema(f'H3 = {lt2}')
                 tela(an_l, lt_l, eq_l, di_l, df_l)
-                ok_l = conf_hema(f'de volta H3 = {lt_l} (anos {b3_0}/{d3_0})') and ok_l
-                # Ano De/Ate (eventos ligados: Worksheet_Change da aba): os anos do lote em H3, depois um ano sem ele
+                q.run('mEstatistica.FiltroMudou')
+                ok_l = conf_hema(f'de volta H3 = {lt_l}') and ok_l
+                # ADR-105: periodo do Painel (eventos ligados): os anos do lote, depois um ano sem ele
                 anos_l = sorted({x['DATA'].year for x in fin if txt(x['LOTE']) == lt_l and txt(x['ANALITO']) == an_l
                                  and hasattr(x['DATA'], 'year')})
                 fora = min(anos_l) - 1
                 n_antes = estat().get(f'{an_l}|1', {}).get('C')
-                est.Unprotect(ii.SENHA)
-                for de, ate in ((anos_l[0], anos_l[-1]), (fora, fora)):
-                    est.Range('B3').Value = de
+                p.Unprotect(ii.SENHA)
+                for rot, de, ate in (('lote', anos_l[0], anos_l[-1]), ('fora', fora, fora)):
+                    for cel in ('G3', 'G4'):                          # limpa antes: De nunca fica maior que Ate
+                        p.Range(cel).ClearContents()
+                        q.ex.esperar()
+                    p.Range('G3').Value = dt.datetime(de, 1, 1)
                     q.ex.esperar()
-                    est.Range('D3').Value = ate
+                    p.Range('G4').Value = dt.datetime(ate, 12, 31)
                     q.ex.esperar()
                     xl.Calculate()
-                    ok_l = conf_hema(f'B3/D3 = {de}/{ate}') and ok_l
-                ev_l['n_N1_antes_de_mudar_os_anos'] = n_antes
-                ok_l = ok_l and ev_l[f'B3/D3 = {fora}/{fora}']['independente'][0] == 0 and                     ev_l[f'B3/D3 = {anos_l[0]}/{anos_l[-1]}']['independente'][0] > 0
-                est.Range('B3').Value = b3_0
-                q.ex.esperar()
-                est.Range('D3').Value = d3_0
-                q.ex.esperar()
+                    ok_l = conf_hema(rot) and ok_l
+                ev_l['n_N1_antes_de_mudar_o_periodo'] = n_antes
+                ok_l = ok_l and ev_l['fora']['independente'][0] == 0 and ev_l['lote']['independente'][0] > 0
+                tela(an_l, lt_l, eq_l, di_l, df_l)
+                q.run('mEstatistica.FiltroMudou')
             reg('L04 Troca de lote no Painel%s: a Estatística acompanha (%s)' % (
-                '' if bio else ' e Ano De/Até', 'C:F = Painel do mesmo lote' if bio else 'C:F = independente, 1e-9'),
+                '' if bio else ' e período do Painel', 'C:F = Painel do mesmo lote' if bio else 'C:F = independente, 1e-9'),
                 ok_l, ev_l)
 
         # ------------------------------------------------------------------ Y11 H3 vazio

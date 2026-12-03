@@ -154,6 +154,36 @@ def colunas(app, wb):
             MUDANCAS.append(f'{ws.Name}!{tab}[{c}]: tabela vazia, coluna alargada para {LARG_DH[0]}')
 
 
+def linha_nova(app, wb):
+    """O formato que a tabela da a uma linha NOVA (dxf da coluna) pode divergir do das celulas: em 03/12/2026 as duas
+    tabelas estavam com m/d/yyyy em DATA e as celulas certas (qa_adr094 F02). Regravar o mesmo formato nao muda o dxf:
+    passa por Geral. A tblRegistros tinha o mesmo defeito, mas fica de fora: la a coluna mistura data (digitada) e
+    data-hora (registro pelo ID, ADR-106) e passar por Geral apagaria a hora; a linha nova dela e formatada pelo VBA
+    (mCalibracao.AcrescentarLinha)."""
+    for tab in ('tblCQ_Final', 'tblDB_Recebimento'):
+        cols = [(c, f) for t, c, f in COLUNAS if t == tab]
+        ws, lo = achar_tabela(wb, tab)
+        n, nc = lo.ListRows.Count, lo.ListColumns.Count
+        if n == 0:
+            continue
+        for vez in (1, 2):
+            lo.Resize(lo.HeaderRowRange.GetResize(n + 2, nc))
+            fmts = {c: str(lo.ListColumns(c).DataBodyRange.Cells(n + 1, 1).NumberFormatLocal) for c, _ in cols}
+            lo.Resize(lo.HeaderRowRange.GetResize(n + 1, nc))
+            if lo.ListRows.Count != n:
+                raise SystemExit(f'{tab}: nao voltou a {n} linhas -- nada foi salvo')
+            ruins = [(c, f) for c, f in cols if fmts[c] != local(app, f)]
+            if not ruins:
+                break
+            if vez == 2:
+                raise SystemExit(f'{tab}: linha nova com formato errado {ruins} {fmts} -- nada foi salvo')
+            for c, f in ruins:
+                rng = lo.ListColumns(c).DataBodyRange
+                rng.NumberFormatLocal = str(app.International[26 - 1] or 'Geral')     # xlGeneralFormatName
+                rng.NumberFormatLocal = local(app, f)
+                MUDANCAS.append(f'{tab}[{c}]: linha nova {fmts[c]} -> {f}')
+
+
 def coluna_cab(ws, col, cab, linhas=range(1, 13)):
     for r in linhas:
         if str(ws.Cells(r, col).Value or '').strip().upper() == cab.upper():
@@ -262,6 +292,7 @@ def main(produto, caminho, salvar=True):
         ex.xl.Calculation = -4135
         log('3. planilhas')
         colunas(ex.xl, wb)
+        linha_nova(ex.xl, wb)
         avulsas(ex.xl, wb)
         formulas(wb)
         log('4. fumaca')

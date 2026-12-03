@@ -495,7 +495,7 @@ def foto(q):
     ult = ultima_linha(e)
     return {'produto': q.produto, 'ult': ult, 'linhas': [v for _, v in linhas_tabela(e, ult)],
             'formulas': [list(r) for r in e.Range(f'A14:AU{ult}').FormulaR1C1],
-            'cab': list(e.Range('A13:AU13').Value[0]), 'K5': str(e.Range('K5').Text),
+            'A3': str(e.Range('A3').Value), 'cab': list(e.Range('A13:AU13').Value[0]), 'K5': str(e.Range('K5').Text),
             'P4': str(q.wb.Names('eqRodada').RefersToRange.Value)}
 
 
@@ -562,6 +562,10 @@ def r00_foto(q, e, ult, foto_antes, orc, prov_de, motivo_sem=None):
     for c in COLS_IGUAIS:
         if cab0 is not None and str(cab0[ci(c)] or '') != str(cab_agora[ci(c)] or ''):
             fora[c] = f'cabeçalho mudou: {str(cab0[ci(c)])[:30]!r} -> {str(cab_agora[ci(c)])[:30]!r}'
+    if not q.bio and foto_antes.get('A3') == 'Ano De' and str(e.Range('A3').Value) == 'Ano':
+        # ADR-105: so nesta transicao a Hema troca o Ano De/Ate digitado pelo periodo do Painel (C:F conferidas no qa_adr105)
+        for c in ('C', 'D', 'E', 'F', 'H', 'Q'):
+            fora[c] = 'ADR-105: período do Painel no lugar do Ano De/Até (depende do n/Média/DP/CV do período)'
     # celulas cujo valor muda pela regra "valor numerico de verdade" (|bias|/limite vazio): antiga x nova
     velho = Oraculo(orc.rows, vazio_conta=True, filtro_vies=False)
     ano = q.wb.Names('eqAnoEP').RefersToRange.Value

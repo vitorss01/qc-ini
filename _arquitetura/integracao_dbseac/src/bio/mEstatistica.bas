@@ -154,6 +154,29 @@ Public Sub InvalidarParametros()
     End If
 End Sub
 
+' T50-2 (ADR-104): a ESPQ FONTE ou a biblioteca mudou na aba Especificacoes. O banco e os eventos de Westgard nao
+' dependem do ETp; so o retrato (mAnal) e o topo do Painel. Antes o ETp antigo ficava em F7:F9 ate o ATUALIZAR DADOS.
+Public Sub EspecificacaoMudou()
+    Dim volta As Object, nE As Long, sE As String
+    mAnal = Empty
+    If mApp.Ocupado() Then Exit Sub
+    Set volta = mApp.TelaAtual()
+    mApp.InicioUsuario "Aplicando a especificacao..."
+    On Error GoTo falha
+    Application.Calculate                     ' o ETp em uso e formula: calcular antes de ler
+    mAnal = Empty
+    AtualizarPainelEng
+    mApp.fim
+    mApp.VoltarPara volta
+    Exit Sub
+falha:
+    nE = Err.Number: sE = Err.Description
+    mApp.fim
+    mApp.VoltarPara volta
+    If Application.Interactive Then MsgBox "Nao foi possivel atualizar o ETp no Painel. Clique em ATUALIZAR DADOS." & _
+        vbCrLf & vbCrLf & "Erro " & nE & ": " & sE, vbExclamation, "Especificações"
+End Sub
+
 ' ADR-078: quantos resultados o lote tem na base (qualquer analito, equipamento ou situacao); -1 = base vazia ou
 ' nao carregada. 0 = o lote ainda
 ' nao rodou: o Painel diz "AGUARDANDO 1a CORRIDA" e as linhas mostram o alvo cadastrado. Uma varredura do
@@ -261,8 +284,8 @@ End Function
 
 Private Sub GarantirDB()
     Dim wsG As Worksheet, ig As Long, nmG As String
-    If Not mDBok Then
-        mDB = CarregarDB()
+    If Not mDBok Then mDB = CarregarDB()
+    If Not mDBok Or IsEmpty(mAnal) Then       ' T50-2: EspecificacaoMudou descarta so o retrato das especificacoes
         ' snapshots em bloco — uma leitura por aba, nunca celula a celula
         Set wsG = ThisWorkbook.Sheets(mLotes.AbaEspec())
         mAnal = wsG.Range(wsG.Cells(AR0, 1), wsG.Cells(ARN, 20)).Value  ' A..T
@@ -2128,11 +2151,11 @@ Public Sub AtualizarEstatisticaAba()
 
     Dim visao As String
     visao = UCase$(Trim$(CStr(ws.Range("B4").Value)))
-    loteF = Trim$(CStr(ws.Range("H4").Value))
+    loteF = mLotes.LotePainel()                ' ADR-105: o filtro do Painel, nunca os espelhos desta aba
     If visao = "PERSONALIZADO" Then
         Dim dIniPer As Variant, dFimPer As Variant
-        dIniPer = ws.Range("B5").Value
-        dFimPer = ws.Range("D5").Value
+        dIniPer = ThisWorkbook.Names("filtroDe").RefersToRange.Value
+        dFimPer = ThisWorkbook.Names("filtroAte").RefersToRange.Value
         If IsDate(dIniPer) Then anoDe = Year(CDate(dIniPer)) Else anoDe = 0
         If IsDate(dFimPer) Then anoAte = Year(CDate(dFimPer)) Else anoAte = anoDe
     Else

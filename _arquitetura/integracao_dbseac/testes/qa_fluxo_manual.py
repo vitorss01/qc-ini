@@ -345,7 +345,7 @@ def valor_nome(q, n):
 
 def filtro_estat(q):
     """O filtro da aba Estatistica (como o T17/T18 do qa_final): Bio = lote, periodo efetivo e equipamento do Painel;
-    Hema = lote e anos B3/D3."""
+    Hema = lote e periodo do Painel por dia (ADR-105)."""
     lote_est = txt(q.nome('Estat_Lote').Value)
     if q.bio:
         ini, fim = valor_nome(q, 'Estat_Ini_Efetiva'), valor_nome(q, 'Estat_Fim_Efetiva')
@@ -357,14 +357,16 @@ def filtro_estat(q):
             return (txt(r['LOTE']) == lote_est and (ini == 0 or ds >= ini) and (fim == 0 or ds < int(fim) + 1)
                     and (not equip or up(r['EQUIPAMENTO']) == up(equip)))
         return f, {'lote': lote_est, 'ini': ini, 'fim': fim, 'equip': equip}
-    est = q.ws('Estatística')
-    ano_de = iint(est.Range('B3').Value) or 0
-    ano_ate = iint(est.Range('D3').Value) or ano_de
+    # ADR-105: periodo do Painel por dia (Estat_Ini/Fim_Efetiva = AF3/AF4)
+    ini, fim = valor_nome(q, 'Estat_Ini_Efetiva'), valor_nome(q, 'Estat_Fim_Efetiva')
 
     def f(r):
         d = r['DATA']
-        return txt(r['LOTE']) == lote_est and hasattr(d, 'year') and (ano_de == 0 or ano_de <= d.year <= ano_ate)
-    return f, {'lote': lote_est, 'ano_de': ano_de, 'ano_ate': ano_ate}
+        if txt(r['LOTE']) != lote_est or not hasattr(d, 'year'):
+            return False
+        ds = (d.replace(tzinfo=None) - EPOCA).days
+        return (ini == 0 or ds >= ini) and (fim == 0 or ds < int(fim) + 1)
+    return f, {'lote': lote_est, 'ini': ini, 'fim': fim}
 
 
 def alvos_eng(q):

@@ -54,10 +54,38 @@ Produto no commit `d01bc76`. Validação independente: `2026-12-03_TESTER_entreg
 - **Senhas e repositório (OC-0067/BK-05): só na conclusão do projeto.** Não tratar antes nem perguntar de novo.
 - A Estatística reflete o Painel e o filtro vale nas duas abas (ADR-105). Escolher só o Ano = "Ano inteiro".
 
-### Entrega 51 (ADR-105, ADR-106, T50-1 e T50-2): código escrito, sem gate, não commitado
+### Entrega 51 (ADR-105, ADR-106, T50-1, T50-2 e datas de linha nova): validada em cópia, commitada; gate em 04/12
 
 Inclui o filtro único Painel = Estatística, as datas obrigatórias para gravar alvos e os segundos nas data-hora. Requisitos:
 `2026-12-03_REQUISITOS.md` (o que não entrou: BK-35). O RC da 50 **não** cobre a 51.
+
+**Em cópia (03/12):** qa_adr105 14/0, qa_adr104 13/0, qa_desempenho 5/0, qa_alvos_manual 35/0 e qa_sync, qa_fluxo_ceq,
+qa_adr085, 088, 090, 094 e 095 OK nos dois produtos. Na cadeia completa de instaladores (`entregar.py --sem-testes`):
+qa_adr086 11/0 (o Y06 do teste parcial era da cadeia incompleta). qa_adr087 R02 (registro novo da aba Registros aparecia
+12/3/2026: o mesmo defeito do F02, já na produção 50) corrigido em `mCalibracao.AcrescentarLinha`: 14/0 na Hema e R02 OK
+na Bio. O V02 da Bio (botão adr102_liberar 4 pt sobre o texto, desde a 48) foi para o BK-38. **Gate e troca: 04/12/2026**, a pedido do usuário.
+
+**Achado na produção 50 (F02, P2, só apresentação):** a coluna DATA de `tblCQ_Final` e `tblDB_Recebimento` guarda m/d/yyyy
+para linha nova; as linhas novas do ATUALIZAR podem mostrar mês/dia (DATA_HORA certa). Já tinha acontecido em 11/11. A 51
+corrige no instalador 094 (`linha_nova`) e no `mEtlSync.Publicar`.
+
+### Entrega 52 (ADR-107), na fila: CEQ digitado pelo técnico, data, CAP x Controllab pelo Painel
+
+Pedido do usuário em 03/12/2026 (exceção de escopo do dono do produto). Parecer do release manager no mesmo dia:
+
+| ID | Item | Prior. |
+|---|---|---|
+| C52-1 | Células do CEQ travadas para TÉCNICO e ANALISTA (só o ADM digita; a janela "Registrar resultado do CEQ" aceita todos) | P2 (P1 se a janela também falhou) |
+| C52-2 | Teto de 5.000 linhas na `EQA_Base`; a consolidação para em silêncio (`mEQA.bas:447`) | P1 latente: medir o volume |
+| C52-3 | Data de cada resultado de CEQ: não existe | P3, exceção de escopo |
+| C52-4 | CAP e Controllab em abas separadas | já atendido |
+| C52-5 | Escolha do provedor pelo Painel: a Bio já tem (M4, por analito); a Hema só na Estatística R4 (global) | P3, exceção de escopo |
+| C52-6 | Teste de ponta a ponta com o Controllab (o qa_fluxo_ceq usa só o CAP) | P2 |
+| C52-7 | BI: `BiasEQ(an2, anoBI, "SIGNED")` sem provedor/rodada pode juntar CAP e Controllab (BK-37) | P2 até medir; critério estatístico: autorização |
+
+Decisões do usuário pendentes: se a janela também falhou; quem digita na célula; "sem limites" = sem teto de linhas ou
+sem limites de aceitação; data obrigatória só nos novos e só informativa; seletor da Hema global ou por analito; corrigir o
+BI (C52-7). Nada disso entra na 51.
 
 ### Próxima ação objetiva
 

@@ -482,7 +482,7 @@ def fumaca(wb, ex, m, nlv, leg0):
                 ruins.append((i, nm, 'y sem alvo', ys))
         if ch.HasLegend and leg0.get(i) is not None and ch.Legend.LegendEntries().Count != leg0[i]:
             ruins.append((i, 'legenda', leg0[i], ch.Legend.LegendEntries().Count))
-        t = str(p.Range(f'J{6 + i}').Value or '')
+        t = str(painel_layout.status_nivel(p, i) or '')
         if not t:
             ruins.append((i, 'status vazio'))
     for nm in ('engNLoteBase', 'engAviso', 'engFiltroRotina', 'limX', 'alvoTeste1', 'lsTesteN1'):
@@ -534,7 +534,7 @@ def main(produto, caminho, salvar=True):
         ex.esperar()
         conf, xmin, xmax = fumaca(wb, ex, m, nlv, leg0)
         log(f'7. fumaca OK: lote {wb.Names("loteSel").RefersToRange.Value}: {conf} serie(s) de limite com 2 pontos '
-            f'x = ({xmin}, {xmax}) e y = Media + k DP; status {[wb.Worksheets("Painel").Range(f"J{6 + i}").Value for i in range(1, nlv + 1)]}')
+            f'x = ({xmin}, {xmax}) e y = Media + k DP; status {[painel_layout.status_nivel(wb.Worksheets("Painel"), i) for i in range(1, nlv + 1)]}')
         log(f'MUDANCAS {len(MUDANCAS)}' + (': ' + '; '.join(MUDANCAS[:12]) + (' ...' if len(MUDANCAS) > 12 else '') if MUDANCAS else ''))
         devolver_protecao(wb, foto)
         if estrutura:

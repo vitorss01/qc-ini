@@ -397,6 +397,24 @@ fim:
     Application.EnableEvents = ev
 End Sub
 
+' ADR-105 (emenda do ADR-090): escolher o Ano com o Periodo em "Tudo", "Personalizado" ou vazio nao fazia nada -- passa a
+' "Ano inteiro". Com mes/trimestre/semestre escolhido, o Periodo fica (T1 de outro ano).
+Public Sub AnoEscolhido()
+    Dim v As Variant, s As String, ev As Boolean
+    ev = Application.EnableEvents
+    On Error GoTo fim
+    v = ThisWorkbook.Names("filtroAno").RefersToRange.Value
+    If Not IsNumeric(v) Or IsEmpty(v) Then Exit Sub
+    If CDbl(v) < 1900 Or CDbl(v) > 2200 Then Exit Sub
+    s = UCase$(Trim$(CStr(ThisWorkbook.Names("filtroPeriodo").RefersToRange.Value)))
+    If Len(s) = 0 Or Left$(s, 4) = "TUDO" Or Left$(s, 13) = "PERSONALIZADO" Then
+        Application.EnableEvents = False
+        ThisWorkbook.Names("filtroPeriodo").RefersToRange.Value = "Ano inteiro"
+    End If
+fim:
+    Application.EnableEvents = ev
+End Sub
+
 Public Function AplicarFiltroAnoMes() As String
     Dim a As Long, s As String, ev As Boolean, v As Variant
     Dim visao As String, parte As Long

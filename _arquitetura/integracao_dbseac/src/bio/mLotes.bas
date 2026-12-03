@@ -470,6 +470,102 @@ Public Sub SincronizarLotesAoAbrir()
     mMaterialLote.SincronizarMaterialCadastro   ' ADR-099: coluna Material = regra MATRIZ que vale
 End Sub
 
+' ============================ ADR-105: FILTRO UNICO (Painel = Estatistica) ============================
+' A Estatistica edita o MESMO filtro do Painel: valida, grava nos nomes do Painel e chama UM orquestrador (FiltroMudou ou
+' TrocarLoteAnalise), que refaz as duas telas. A celula da Estatistica e so espelho (volta a ser formula antes disto).
+' campo: LOTE, ANO, PERIODO, DE, ATE. Devolve "OK" ou a mensagem (entrada invalida nao muda nada).
+Public Function FiltroPelaEstatistica(ByVal campo As String, ByVal valor As Variant) As String
+    Dim s As String, msg As String, cad As Variant, ev As Boolean, d As Double, o As Double, alvo As String, outro As String
+    If mApp.Ocupado() Then FiltroPelaEstatistica = "Operação em andamento. O filtro não foi alterado.": Exit Function
+    If IsError(valor) Then FiltroPelaEstatistica = "Valor inválido. O filtro não foi alterado.": Exit Function
+    ev = Application.EnableEvents
+    On Error GoTo falha
+    s = Trim$(CStr(valor))
+    Select Case UCase$(campo)
+    Case "LOTE"
+        cad = ThisWorkbook.Names("regLoteCol").RefersToRange.Value
+        If Len(s) = 0 Then
+            msg = "A Estatística é sempre de um lote. Para ver todos os lotes no gráfico, apague o Lote no Painel (H3)."
+        ElseIf Not LoteNoCadastro(s, cad) Then
+            msg = "O lote " & s & " não está no cadastro de lotes (Configuração). O filtro não foi alterado."
+        Else
+            Application.EnableEvents = False
+            GravarLoteSel LoteCanonico(s)
+            Application.EnableEvents = ev
+            TrocarLoteAnalise
+        End If
+    Case "ANO"
+        If Not IsNumeric(valor) Or Len(s) = 0 Then
+            msg = "Escolha o Ano na lista. Para tirar o filtro, escolha Tudo (sem filtro) em Período."
+        ElseIf CDbl(valor) < 1900 Or CDbl(valor) > 2200 Or CDbl(valor) <> Int(CDbl(valor)) Then
+            msg = "Ano inválido. O filtro não foi alterado."
+        Else
+            EsquecerFiltroRotina
+            Application.EnableEvents = False
+            ThisWorkbook.Names("filtroAno").RefersToRange.Value = CLng(valor)
+            mApp.AnoEscolhido
+            mApp.AplicarFiltroAnoMes
+            Application.EnableEvents = ev
+            mEstatistica.FiltroMudou
+        End If
+    Case "PERIODO"
+        If Len(s) = 0 Then s = "Tudo (sem filtro)"
+        If Not PeriodoDaLista(s) Then
+            msg = "Escolha o Período na lista. O filtro não foi alterado."
+        Else
+            EsquecerFiltroRotina
+            Application.EnableEvents = False
+            ThisWorkbook.Names("filtroPeriodo").RefersToRange.Value = s
+            mApp.AplicarFiltroAnoMes
+            Application.EnableEvents = ev
+            mEstatistica.FiltroMudou
+        End If
+    Case "DE", "ATE"
+        alvo = IIf(UCase$(campo) = "DE", "filtroDe", "filtroAte")
+        outro = IIf(UCase$(campo) = "DE", "filtroAte", "filtroDe")
+        If Len(s) > 0 Then
+            If IsDate(valor) Then d = Int(CDbl(CDate(valor)))
+            If d < 36526 Or d > 73050 Then msg = "Digite uma data válida, por exemplo 01/11/2026. O filtro não foi alterado."
+            If IsDate(ThisWorkbook.Names(outro).RefersToRange.Value) Then o = Int(CDbl(ThisWorkbook.Names(outro).RefersToRange.Value2))
+            If Len(msg) = 0 And o > 0 Then
+                If (alvo = "filtroDe" And d > o) Or (alvo = "filtroAte" And d < o) Then _
+                    msg = "A data De não pode ser maior que a data Até. O filtro não foi alterado. Mude antes a outra data (" & _
+                          Format$(o, "dd/mm/yyyy") & ")."
+            End If
+        End If
+        If Len(msg) = 0 Then
+            EsquecerFiltroRotina
+            Application.EnableEvents = False
+            If Len(s) = 0 Then
+                ThisWorkbook.Names(alvo).RefersToRange.ClearContents
+            Else
+                ThisWorkbook.Names(alvo).RefersToRange.Value = CDate(d)
+            End If
+            mApp.PeriodoPersonalizado
+            Application.EnableEvents = ev
+            mEstatistica.FiltroMudou
+        End If
+    Case Else
+        msg = "Campo desconhecido: " & campo
+    End Select
+    If Len(msg) = 0 Then msg = "OK"
+    FiltroPelaEstatistica = msg
+    Exit Function
+falha:
+    msg = "Não foi possível aplicar o filtro: " & Err.Description
+    Application.EnableEvents = ev
+    FiltroPelaEstatistica = msg
+End Function
+
+' O rotulo esta na lista do Periodo do Painel (K4)? Texto fora dela viraria "Ano inteiro" em mPeriodo.VisaoDoRotulo.
+Private Function PeriodoDaLista(ByVal s As String) As Boolean
+    Dim v As Variant, x As Variant
+    v = Split(Replace(CStr(ThisWorkbook.Names("filtroPeriodo").RefersToRange.Validation.Formula1), ";", ","), ",")
+    For Each x In v
+        If StrComp(Trim$(CStr(x)), s, vbTextCompare) = 0 Then PeriodoDaLista = True: Exit Function
+    Next x
+End Function
+
 ' ============================ EDICAO DE PARAMETRO ============================
 ' Worksheet_Change da aba Analitos, zona E4:J43. Grava NA HORA na linha do
 ' lote em tela e deixa rastro de quem mudou o que (ISO 15189 8.4).

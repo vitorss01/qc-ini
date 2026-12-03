@@ -228,8 +228,8 @@ def formula_o3(nlv):
 
 NOTA_DESEMP = ('Valores da aba Estatística (filtro de EQA: provedor / ano / rodada definidos lá). Sigma = (ETp − |Bias|) / '
                'CVp, e o CVp ao lado é o CV POOLED dos lotes com n ≥ 20 dos últimos N meses (Estatística L11) — o mesmo '
-               'divisor do Sigma, não o CV do lote no período (Estatística F, usado no ET %). O filtro de datas deste '
-               'Painel manda no gráfico e nos descritivos, não aqui.')
+               'divisor do Sigma, não o CV do lote no período (Estatística F, usado no ET %). O filtro de datas '
+               'manda no gráfico, nos descritivos, no ET e na margem; Sigma e plano de CQ não mudam com ele.')
 
 
 def formula_cvp(k, exc):

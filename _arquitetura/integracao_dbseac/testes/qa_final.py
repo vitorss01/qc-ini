@@ -772,17 +772,15 @@ def executar(produto, caminho, saida):
             return [r for r in fin5.values() if r['ANALITO'] == a and r['PARTICIPA_ESTATISTICA'] == 'SIM' and int(r['NIVEL']) == 1
                     and r['ORIGEM_RESULTADO'] == 'INTERFACEAMENTO' and no_filtro(r)]
         # pre-condicao (26/11/2026): o filtro da Estatistica vem do estado da producao; se o lote escolhido no Painel nao
-        # tem dados nos anos filtrados (ex.: lote novo 625311 com Ano 2025), o teste ajusta Ano De/Ate NA COPIA para os
-        # anos do lote. Nao muda o criterio verificado.
+        # tem dados no periodo filtrado, o teste poe o Painel em Tudo NA COPIA (ADR-105: a Estatistica segue o
+        # Painel). Nao muda o criterio verificado.
         if any(len(pool_de(a)) < k for a, k in alvo_q.items()):
             anos = sorted({r['DATA'].year for r in fin5.values() if str(r['LOTE']) == lote_est and r['ANALITO'] in alvo_q
                            and hasattr(r['DATA'], 'year')})
             if anos:
-                q.ex.xl.EnableEvents = False
-                est.Unprotect('qcini2025')
-                est.Range('B3').Value = anos[0]
-                est.Range('D3').Value = anos[-1]
-                q.ex.xl.EnableEvents = True
+                # ADR-105: o periodo da Estatistica e o do Painel (K4 desbloqueada)
+                q.ws('Painel').Range('K4').Value = 'Tudo (sem filtro)'
+                q.ex.esperar()
                 q.atualizar()
                 ini = valor_nome('Estat_Ini_Efetiva')
                 fim_ = valor_nome('Estat_Fim_Efetiva')
@@ -813,11 +811,9 @@ def executar(produto, caminho, saida):
         for a in nomes_an:
             depois = q.estat_motor(a, 1)
             if not q.bio:
-                ano_de = int(est.Range('B3').Value or 0)
-                ano_ate = int(est.Range('D3').Value or 0) or ano_de
+                # ADR-105: mesmo criterio da Bioquimica (periodo do Painel por dia)
                 pop = [r['RESULTADO'] for r in fin6.values() if r['ANALITO'] == a and int(r['NIVEL']) == 1
-                       and str(r['LOTE']) == lote_est and r['PARTICIPA_ESTATISTICA'] == 'SIM'
-                       and (ano_de == 0 or ano_de <= r['DATA'].year <= ano_ate)]
+                       and r['PARTICIPA_ESTATISTICA'] == 'SIM' and no_filtro(r)]
             else:
                 pop = [r['RESULTADO'] for r in fin6.values() if r['ANALITO'] == a and int(r['NIVEL']) == 1
                        and r['PARTICIPA_ESTATISTICA'] == 'SIM' and no_filtro(r)]

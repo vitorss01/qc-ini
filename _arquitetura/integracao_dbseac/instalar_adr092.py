@@ -47,11 +47,15 @@ FMT_H5 = 'dd/mm/yyyy;;"primeiro dado"'
 FMT_J5 = 'dd/mm/yyyy;;"último dado"'
 A4 = 'Visão (segue o Painel)'
 HIST = 'histórico inteiro do lote'
-H5_ANTIGO = '=JanelaInicio($B$4,$D$4,$F$4,$B$5,$D$5)'
-J5_ANTIGO = '=JanelaFim($B$4,$D$4,$F$4,$B$5,$D$5)'
 SEM_DEATE = 'AND(Painel!$G$3="",Painel!$G$4="")'
-H5 = f'=IF({SEM_DEATE},"{HIST}",JanelaInicio($B$4,$D$4,$F$4,$B$5,$D$5))'
-J5 = f'=IF({SEM_DEATE},"",JanelaFim($B$4,$D$4,$F$4,$B$5,$D$5))'
+# ADR-105: a janela le o Painel direto, nunca os espelhos. Parte do ano = "" (F4 era vazio: a visao e sempre PERSONALIZADO);
+# ler o F4 novo recalculava C:F uma vez a mais por troca de periodo (+0,14 s)
+_JAN = '$B$4,Painel!$K$3,"",Painel!$G$3,Painel!$G$4'
+_VELHA = '$B$4,$D$4,$F$4,$B$5,$D$5'
+H5 = f'=IF({SEM_DEATE},"{HIST}",JanelaInicio({_JAN}))'
+J5 = f'=IF({SEM_DEATE},"",JanelaFim({_JAN}))'
+H5_ANTIGO = (f'=JanelaInicio({_VELHA})', f'=IF({SEM_DEATE},"{HIST}",JanelaInicio({_VELHA}))')
+J5_ANTIGO = (f'=JanelaFim({_VELHA})', f'=IF({SEM_DEATE},"",JanelaFim({_VELHA}))')
 I5 = f'=IF({SEM_DEATE},"","a")'
 
 
@@ -145,9 +149,6 @@ def estatistica_bio(wb):
             MUDANCAS.append(f'Estatística {c} formato (zero = {fmt.split(";")[-1]})')
 
 
-MSG_D3 = 'Ano Até deve ser igual ou maior que Ano De.'
-VERMELHO = 192                                          # RGB(192, 0, 0) no Font.Color do Excel
-
 
 def estatistica_hema(wb):
     e = wb.Worksheets('Estatística')
@@ -165,27 +166,8 @@ def estatistica_hema(wb):
             n += 1
     if n:
         MUDANCAS.append(f'Estatística B (Hematologia): nível vazio sem analito ({n} linha(s))')
-    # ADR-097 (OC-0048, G30 itens 1 e 2): Ano Até menor que o Ano De era aceito e o VBA o trocava calado pelo Ano De.
-    # Validação por referência (sem nome de função: o Formula1 da validação é lido na língua do Excel)
-    v = e.Range('D3').Validation
-    try:
-        tipo, f1, msg = int(v.Type), str(v.Formula1), str(v.ErrorMessage)
-    except Exception:                                   # noqa: BLE001 (sem validação)
-        tipo, f1, msg = -1, '', ''
-    if (tipo, f1.replace('$', ''), msg) != (1, '=B3', MSG_D3):
-        v.Delete()
-        v.Add(1, 1, 7, '=$B$3')                         # xlValidateWholeNumber, xlValidAlertStop, xlGreaterEqual
-        v.IgnoreBlank = True
-        v.ErrorTitle = 'Ano Até'
-        v.ErrorMessage = MSG_D3
-        v.ShowError = True
-        MUDANCAS.append('Estatística D3: Ano Até >= Ano De')
-    # A5: aviso do lote fora do Ano De/Até (o VBA escreve o texto em AtualizarEstatisticaAba)
-    a5 = e.Range('A5')
-    if int(a5.Font.Color) != VERMELHO or not a5.Font.Bold:
-        a5.Font.Color = VERMELHO
-        a5.Font.Bold = True
-        MUDANCAS.append('Estatística A5: aviso do ano em vermelho')
+    # ADR-105: a validacao do D3 (Ano Ate >= Ano De) e o aviso em A5 sairam -- B3/D3 sao espelhos do Painel e a
+    # situacao do lote vai para F4 (instalar_adr105)
 
 
 def fumaca(ex, wb, produto):

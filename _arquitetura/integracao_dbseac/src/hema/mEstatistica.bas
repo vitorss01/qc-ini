@@ -161,6 +161,29 @@ Public Sub InvalidarParametros()
     End If
 End Sub
 
+' T50-2 (ADR-104): a ESPQ FONTE ou a biblioteca mudou na aba Especificacoes. O banco e os eventos de Westgard nao
+' dependem do ETp; so o retrato (mAnal) e o topo do Painel. Antes o ETp antigo ficava em F7:F9 ate o ATUALIZAR DADOS.
+Public Sub EspecificacaoMudou()
+    Dim volta As Object, nE As Long, sE As String
+    mAnal = Empty
+    If mApp.Ocupado() Then Exit Sub
+    Set volta = mApp.TelaAtual()
+    mApp.InicioUsuario "Aplicando a especificacao..."
+    On Error GoTo falha
+    Application.Calculate                     ' o ETp em uso e formula: calcular antes de ler
+    mAnal = Empty
+    AtualizarPainelEng
+    mApp.fim
+    mApp.VoltarPara volta
+    Exit Sub
+falha:
+    nE = Err.Number: sE = Err.Description
+    mApp.fim
+    mApp.VoltarPara volta
+    If Application.Interactive Then MsgBox "Nao foi possivel atualizar o ETp no Painel. Clique em ATUALIZAR DADOS." & _
+        vbCrLf & vbCrLf & "Erro " & nE & ": " & sE, vbExclamation, "Especificações"
+End Sub
+
 ' ADR-078: quantos resultados o lote tem na base (qualquer analito, equipamento ou situacao); -1 = base vazia ou
 ' nao carregada. 0 = o lote ainda
 ' nao rodou: o Painel diz "AGUARDANDO 1a CORRIDA" e as linhas mostram o alvo cadastrado. Uma varredura do
@@ -268,8 +291,8 @@ End Function
 
 Private Sub GarantirDB()
     Dim wsG As Worksheet, ig As Long, nmG As String
-    If Not mDBok Then
-        mDB = CarregarDB()
+    If Not mDBok Then mDB = CarregarDB()
+    If Not mDBok Or IsEmpty(mAnal) Then       ' T50-2: EspecificacaoMudou descarta so o retrato das especificacoes
         ' snapshots em bloco — uma leitura por aba, nunca celula a celula
         Set wsG = ThisWorkbook.Sheets(mLotes.AbaEspec())
         mAnal = wsG.Range(wsG.Cells(AR0, 1), wsG.Cells(ARN, 20)).Value  ' A..T
@@ -2117,38 +2140,32 @@ End Sub
 ' AGORA: publica em Eng_Saida (linhas 190..309, colunas C..M) e a aba
 ' Estatistica le por INDEX(engEstat, linha, coluna).
 '
-' Continua lendo B3/D3/B4 da propria aba Estatistica: sao filtros que o usuario
-' digita (ano inicial, ano final, lote), entrada de interface e nao calculo.
-Public Sub AtualizarEstatisticaAba()
+' ADR-105: o filtro e UM so, o do Painel (filtroDe/filtroAte por DIA e o lote em analise). Nenhuma celula da aba
+' Estatistica entra na conta: as de la sao espelhos. comEventos = False no filtro do periodo (ADR-053).
+Public Sub AtualizarEstatisticaAba(Optional ByVal comEventos As Boolean = True)
     Dim ws As Worksheet, wa As Worksheet, eng As Worksheet, i As Long, t As Long, er As Long
-    Dim analito As String, anoDe As Long, anoAte As Long, loteF As String
+    Dim analito As String, loteF As String
     Dim st As Variant, n As Long, media As Double, dp As Double, cv As Double
     ' alvoM/alvoS, nunca alvoM/alvoS: VBA e insensivel a maiusculas, entao "alvoS" e o
     ' mesmo token que a palavra reservada "As" e o modulo nao compila.
     Dim alvoM As Double, alvoS As Double, etp As Double, bias As Double, et As Double, sg As Double
     Dim outp() As Variant, linhas As Long
     Dim protEstava As Boolean
-    Dim nDentro As Long, nFora As Long, aMin As Long, aMax As Long   ' ADR-097 (OC-0048)
+    Dim nDentro As Long, nFora As Long, dMin As Double, dMax As Double   ' ADR-097/105 (OC-0048)
 
     Set ws = ThisWorkbook.Sheets("Estatística")
     Set wa = ThisWorkbook.Sheets(mLotes.AbaEspec())
     Set eng = ThisWorkbook.Sheets("Eng_Saida")
 
-    ' Hematologia: Ano De (B3), Ano Ate (D3), Lote (B4 = lote em analise)
-    anoDe = CLng(Val(ws.Range("B3").Value))
-    anoAte = CLng(Val(ws.Range("D3").Value))
-    loteF = Trim$(CStr(ws.Range("B4").Value))
-    ' ADR-097 (revisao): o B3 subido acima do D3 continua valendo so o Ano De (como sempre), mas agora o A5 diz isso
-    Dim anoAteDig As Long
-    anoAteDig = anoAte
-    If anoAte < anoDe Then anoAte = anoDe
+    CarregarFiltro                             ' ADR-105: De/Ate do Painel (nomes), nunca celula desta aba
+    loteF = mLotes.LotePainel()                ' H3 vazio (TODOS) = o lote em uso: media nunca mistura lotes (ADR-086)
 
     linhas = 40 * NLV
     ReDim outp(1 To linhas, 1 To 11)     ' C..M
     er = 0
     For i = AR0 To ARN
         analito = Trim$(CStr(wa.Cells(i, 1).Value))
-        If analito <> "" And loteF <> "" And anoDe > 0 Then ContarAnosLote analito, loteF, anoDe, anoAte, nDentro, nFora, aMin, aMax
+        If analito <> "" And loteF <> "" Then ContarPeriodoLote analito, loteF, nDentro, nFora, dMin, dMax
         For t = 1 To NLV
             er = er + 1
             If analito = "" Then
@@ -2157,7 +2174,7 @@ Public Sub AtualizarEstatisticaAba()
                     outp(er, c) = ""
                 Next c
             Else
-                st = EstatBasica(analito, t, loteF, anoDe, anoAte)
+                st = EstatDoPainel(analito, t, loteF)
                 n = st(0): media = st(1): dp = st(2)
                 cv = CalcularCV(dp, media)
                 ' lote vazio = todos os lotes: nao ha UM alvo, entao nao ha bias
@@ -2182,22 +2199,16 @@ Public Sub AtualizarEstatisticaAba()
 
     ' publica em Eng_Saida; a aba Estatistica le por formula
     On Error GoTo restaura
-    protEstava = LiberarEscrita(eng)
+    protEstava = LiberarEscritaRapida(eng)     ' ADR-062
     eng.Range(eng.Cells(LINHA_EST, 3), eng.Cells(LINHA_EST + linhas - 1, 13)).Value = outp
     RestaurarProtecao eng, protEstava
     On Error GoTo 0
-    Dim avisoAno As String
-    avisoAno = TextoAvisoAno(loteF, anoDe, anoAte, nDentro, nFora, aMin, aMax)
-    If anoAteDig > 0 And anoAteDig < anoDe Then
-        avisoAno = Trim$(ChrW$(9888) & " Ano Até (" & anoAteDig & ") menor que o Ano De (" & anoDe & "): a Estatística usa só " & _
-                   anoDe & "." & IIf(Len(avisoAno) > 0, " " & Mid$(avisoAno, 3), ""))
-    End If
-    EscreverAvisoAno ws, avisoAno
+    EscreverSituacao ws, TextoSituacao(loteF, nDentro, nFora, dMin, dMax)
 
     ' Fora do bloco protegido de proposito: RegistrarEventosWestgard cuida da
     ' PROPRIA aba (Eventos_Westgard). Chama-la com Eng_Saida ainda destrancada
     ' ampliaria a janela de exposicao sem necessidade nenhuma.
-    RegistrarEventosWestgard
+    If comEventos Then RegistrarEventosWestgard
     Exit Sub
 
 restaura:
@@ -2210,58 +2221,89 @@ End Sub
 
 
 
-' ADR-097 (OC-0048, G30 itens 1 e 2): o filtro de ano cortava o lote em analise sem aviso -- o arquivo abria com
-' Ano De/Ate = 2025 e o lote de 2026 mostrava n 0. Conta, so para o aviso, os resultados do lote dentro e fora do
-' intervalo (as mesmas linhas elegiveis do EstatBasica, todos os niveis). Nenhum numero da grade muda.
-Private Sub ContarAnosLote(ByVal analito As String, ByVal loteCore As String, ByVal anoDe As Long, ByVal anoAte As Long, _
-                           ByRef nDentro As Long, ByRef nFora As Long, ByRef aMin As Long, ByRef aMax As Long)
-    Dim linhas As Collection, x As Variant, i As Long, a As Long
+' ADR-105: n/media/DP dos resultados elegiveis de (analito, nivel) do lote NO PERIODO DO PAINEL, por dia (PassaFiltro; a
+' mesma regra do grafico, inclusive data ausente). Sem cache: o indice ja esta quente e quem muda o periodo e o usuario.
+' A EstatBasica (por ano) continua igual: o BI a usa. Chamar so depois de CarregarFiltro.
+Private Function EstatDoPainel(ByVal analito As String, ByVal nivel As Long, ByVal lote As String) As Variant
+    Dim linhas As Collection, x As Variant, i As Long, n As Long, v() As Double, media As Double, dp As Double
+    EstatDoPainel = Array(0, 0, 0)
+    GarantirDB
+    If IsEmpty(mDB) Or Len(lote) = 0 Then Exit Function      ' LinhasDe com lote vazio juntaria todos os lotes
+    Set linhas = LinhasDe(analito, lote)
+    ReDim v(1 To linhas.Count + 1)
+    For Each x In linhas
+        i = x
+        If CLng(Val(mDB(i, COL_NIVEL))) = nivel Then
+            If IsNumeric(mDB(i, COL_RESULT)) Then
+                If PassaFiltro(DiaDaLinha(i)) Then n = n + 1: v(n) = CDbl(mDB(i, COL_RESULT))
+            End If
+        End If
+    Next x
+    media = CalcularMedia(v, n)
+    dp = CalcularDP(v, n, media)
+    EstatDoPainel = Array(n, media, dp)
+End Function
+
+Private Function DiaDaLinha(ByVal i As Long) As Double
+    If IsDate(mDB(i, COL_DATA)) Then DiaDaLinha = CDbl(CDate(mDB(i, COL_DATA)))
+End Function
+
+' ADR-097/105 (OC-0048): so para a linha de situacao (F4) -- resultados do lote dentro e fora do periodo do Painel, e a
+' primeira e a ultima data do lote. Nenhum numero da grade muda.
+Private Sub ContarPeriodoLote(ByVal analito As String, ByVal lote As String, ByRef nDentro As Long, ByRef nFora As Long, _
+                              ByRef dMin As Double, ByRef dMax As Double)
+    Dim linhas As Collection, x As Variant, i As Long, d As Double
     On Error GoTo fim                          ' o aviso nunca derruba a Estatistica
     GarantirDB
     If IsEmpty(mDB) Then Exit Sub
-    Set linhas = LinhasDe(analito, loteCore)
+    Set linhas = LinhasDe(analito, lote)
     For Each x In linhas
         i = x
         If IsNumeric(mDB(i, COL_RESULT)) Then
-            If IsDate(mDB(i, COL_DATA)) Then
-                a = Year(mDB(i, COL_DATA))
-                If a >= anoDe And a <= anoAte Then
-                    nDentro = nDentro + 1
-                Else
-                    nFora = nFora + 1
-                    If aMin = 0 Or a < aMin Then aMin = a
-                    If a > aMax Then aMax = a
-                End If
+            d = DiaDaLinha(i)
+            If PassaFiltro(d) Then nDentro = nDentro + 1 Else nFora = nFora + 1
+            If d > 0 Then
+                If dMin = 0 Or d < dMin Then dMin = d
+                If d > dMax Then dMax = d
             End If
         End If
     Next x
 fim:
 End Sub
 
-Private Function TextoAvisoAno(ByVal lote As String, ByVal anoDe As Long, ByVal anoAte As Long, ByVal nDentro As Long, _
-                               ByVal nFora As Long, ByVal aMin As Long, ByVal aMax As Long) As String
-    Dim fa As String, fx As String
-    If nFora = 0 Or Len(lote) = 0 Or anoDe = 0 Then Exit Function
-    fa = CStr(anoDe): If anoAte <> anoDe Then fa = fa & ChrW$(8211) & CStr(anoAte)
-    fx = CStr(aMin): If aMax <> aMin Then fx = fx & ChrW$(8211) & CStr(aMax)
+Private Function TextoSituacao(ByVal lote As String, ByVal nDentro As Long, ByVal nFora As Long, _
+                               ByVal dMin As Double, ByVal dMax As Double) As String
+    If Len(lote) = 0 Then TextoSituacao = "Nenhum lote em análise no Painel.": Exit Function
+    If nDentro + nFora = 0 Then
+        If NResultadosLote(lote) = 0 Then
+            TextoSituacao = "O lote " & lote & " ainda não tem resultado."
+        Else
+            TextoSituacao = "O lote " & lote & " não tem resultado ativo no equipamento " & EquipFiltro() & "."
+        End If
+        Exit Function
+    End If
     If nDentro = 0 Then
-        TextoAvisoAno = ChrW$(9888) & " O lote " & lote & " não tem resultado em " & fa & " (tem em " & fx & _
-                        "). Ajuste o Ano De/Até (B3/D3)."
+        TextoSituacao = ChrW$(9888) & " O lote " & lote & " não tem resultado no período do Painel (tem de " & _
+                        Format$(dMin, "dd/mm/yyyy") & " a " & Format$(dMax, "dd/mm/yyyy") & "). Escolha Tudo em Período."
+    ElseIf nFora > 0 Then
+        TextoSituacao = "Período parcial (" & nFora & " resultado(s) do lote de fora): n, Média, DP, CV, ET e margem são só destas datas."
+    ElseIf mLotes.TodosOsLotes() Then
+        TextoSituacao = "Painel em TODOS os lotes; aqui só o lote em uso (" & lote & "), no mesmo período."
     Else
-        TextoAvisoAno = ChrW$(9888) & " O lote " & lote & " também tem resultado em " & fx & _
-                        ", fora do Ano De/Até: os números abaixo não são o lote inteiro."
+        TextoSituacao = "Mesmo lote e período do Painel. Sigma e incerteza têm janela própria."
     End If
 End Function
 
-' A5 da Estatistica (a celula e as vizinhas B5:J5 ficam livres; o texto transborda). So escreve quando muda.
-Private Sub EscreverAvisoAno(ByVal ws As Worksheet, ByVal txt As String)
-    Dim prot As Boolean
+' F4 da Estatistica (texto que transborda). So escreve quando muda; vermelho so com o sinal de alerta.
+Private Sub EscreverSituacao(ByVal ws As Worksheet, ByVal txt As String)
+    Dim prot As Boolean, alerta As Boolean
     On Error GoTo fim
-    If CStr(ws.Range("A5").Value) = txt Then Exit Sub
-    prot = LiberarEscrita(ws)
-    If Len(txt) = 0 Then ws.Range("A5").ClearContents Else ws.Range("A5").Value = txt
-    RestaurarProtecao ws, prot
-    Exit Sub
+    If CStr(ws.Range("F4").Value) = txt Then Exit Sub
+    alerta = (Left$(txt, 1) = ChrW$(9888))
+    prot = LiberarEscritaRapida(ws)
+    ws.Range("F4").Value = txt
+    ws.Range("F4").Font.Color = IIf(alerta, RGB(192, 0, 0), RGB(89, 89, 89))
+    ws.Range("F4").Font.Bold = alerta
 fim:
     RestaurarProtecao ws, prot
 End Sub
@@ -3897,6 +3939,7 @@ Public Sub FiltroMudou()
     On Error GoTo falha
     AtualizarCalc                ' a janela de corridas e o filtro corrida a corrida
     AtualizarPainelEng           ' n, media, DP, CV e as contagens DO PERIODO
+    AtualizarEstatisticaAba False   ' ADR-105: a Estatistica segue o periodo do Painel (sem refazer eventos: ADR-053)
     Application.Calculate        ' os eixos leem o Calc (ver RecalcularAnalitoAtual)
     AtualizarEixos
     mApp.fim
@@ -3908,7 +3951,7 @@ falha:
     mApp.VoltarPara volta
     MsgBox "Nao foi possivel aplicar o filtro do periodo." & vbCrLf & vbCrLf & _
            "Erro " & nE & ": " & sE & vbCrLf & vbCrLf & _
-           "Desmarque os trimestres para ver o periodo inteiro.", vbExclamation, "Filtro"
+           "Escolha ""Tudo (sem filtro)"" em Período e tente de novo.", vbExclamation, "Filtro"
 End Sub
 
 ' Painel ativado: se o motor ficou para tras (outro analito ou outro lote),

@@ -722,43 +722,38 @@ def executar(produto, caminho, saida):
         if not bio:
             e = q.ws('Estatística')
             e.Unprotect(ii.SENHA)
-            v = e.Range('D3').Validation
-            b3, d3 = e.Range('B3').Formula, e.Range('D3').Formula
+            # ADR-105: o Ano De/Ate digitado saiu; o periodo e o do Painel e a situacao do lote vai para F4
             lote = txt(e.Range('B4').Text)
             equip = txt(q.run('mEstatistica.EquipFiltro'))          # o mesmo filtro do indice da Estatistica
-            anos = sorted({r['DATA_HORA'].year for r in fin.values()
-                           if r.get('STATUS_ANALITICO') == 'ATIVO' and norm_lote(r.get('LOTE')) == norm_lote(lote)
+            dias = sorted({r['DATA_HORA'].date() for r in fin.values()
+                           if r.get('PARTICIPA_ESTATISTICA') == 'SIM' and norm_lote(r.get('LOTE')) == norm_lote(lote)
                            and hasattr(r.get('DATA_HORA'), 'year')
                            and (not equip or txt(r.get('EQUIPAMENTO')).upper() == equip.upper())})
-            ev_e = {'lote': lote, 'equip': equip, 'anos_do_lote': anos}
+            ev_e = {'lote': lote, 'equip': equip, 'dias_do_lote': [str(x) for x in dias[:1] + dias[-1:]]}
+            pn = q.ws('Painel')
+            pn.Unprotect(ii.SENHA)
+            guard = {c: pn.Range(c).Formula for c in ('G3', 'G4', 'K3', 'K4')}
+            q.ex.xl.EnableEvents = False
             try:
-                e.Range('B3').Value = 2026
-                e.Range('D3').Value = 2025
-                ev_e['D3_menor_aceito'] = bool(v.Value)
-                ev_e['D3_validacao'] = [int(v.Type), str(v.Formula1), str(v.ErrorMessage)]
-                fora = (min(anos) - 1) if anos else 2000
-                e.Range('B3').Value = fora
-                e.Range('D3').Value = fora
+                ano = (dias[0].year - 1) if dias else 2000
+                pn.Range('G3').Formula = f'{ano}-01-01'
+                pn.Range('G4').Formula = f'{ano}-12-31'
                 q.run('mEstatistica.AtualizarEstatisticaAba')
-                ev_e['A5_fora'] = txt(e.Range('A5').Value)
-                if anos:
-                    e.Range('B3').Value = anos[0]
-                    e.Range('D3').Value = anos[-1]
-                    q.run('mEstatistica.AtualizarEstatisticaAba')
-                    ev_e['A5_cobre'] = txt(e.Range('A5').Value)
-                    e.Range('B3').Value = anos[-1] + 1          # B3 acima do D3 (a validacao so protege o D3)
-                    q.run('mEstatistica.AtualizarEstatisticaAba')
-                    ev_e['A5_invertido'] = txt(e.Range('A5').Value)
+                ev_e['F4_fora'] = txt(e.Range('F4').Value)
+                pn.Range('G3').ClearContents()
+                pn.Range('G4').ClearContents()
+                q.run('mEstatistica.AtualizarEstatisticaAba')
+                ev_e['F4_tudo'] = txt(e.Range('F4').Value)
             finally:
-                e.Range('B3').Formula = b3
-                e.Range('D3').Formula = d3
-            oke = (ev_e['D3_menor_aceito'] is False and ev_e['D3_validacao'][0] == 1
-                   and ev_e['D3_validacao'][1].replace('$', '') == '=B3'
-                   and bool(anos) and ev_e['A5_fora'].startswith(f'⚠ O lote {lote} não tem resultado em {fora} (tem em ')
-                   and ev_e.get('A5_cobre') == ''
-                   and ev_e.get('A5_invertido', '').startswith(f'⚠ Ano Até ({anos[-1]}) menor que o Ano De ({anos[-1] + 1})'))
-            reg('E01 Estatística da Hema: Ano Até menor que o Ano De é recusado; A5 avisa quando o lote em análise não tem '
-                'resultado no Ano De/Até e fica vazio quando o intervalo cobre o lote (OC-0048)', oke, ev_e)
+                for c, f_ in guard.items():
+                    pn.Range(c).Formula = f_
+                q.run('mEstatistica.AtualizarEstatisticaAba')
+                q.ex.xl.EnableEvents = True
+            oke = (bool(dias) and ev_e['F4_fora'].startswith(f'⚠ O lote {lote} não tem resultado no período do Painel (tem de ')
+                   and f'{dias[0]:%d/%m/%Y} a {dias[-1]:%d/%m/%Y}' in ev_e['F4_fora']
+                   and ev_e['F4_tudo'].startswith('Mesmo lote e período do Painel'))
+            reg('E01 Estatística da Hema: F4 avisa, com as datas do lote, quando o período do Painel não tem resultado dele; '
+                'com "Tudo" diz que é o mesmo do Painel (OC-0048, ADR-105)', oke, ev_e)
     except Exception as e:                                     # noqa: BLE001
         reg('F99 Execução interrompida: os testes seguintes a este ponto não rodaram', False,
             {'erro': f'{type(e).__name__}: {e}', 'traceback': traceback.format_exc()[-1500:]})

@@ -653,7 +653,7 @@ Public Sub AtualizarVistaAlvos(Optional ByVal dados As Variant)
         "TEMPORÁRIO, com ciência) · " & rec & " a " & (ideal - 1) & " aceitável · >= " & ideal & " ideal.  Conta: " & _
         "resultados ativos (PARTICIPA = SIM) do lote e do analito, todos os equipamentos, DATA entre De e Até " & _
         "(inclusive; vazio = sem limite); DP amostral (n-1), sem exclusão de pontos. Só grava no botão." & _
-        IIf(Len(aviso) = 0, "  Apurado para " & an & " em " & Format$(Now, "dd/mm/yyyy hh:nn") & ".", "")
+        IIf(Len(aviso) = 0, "  Apurado para " & an & " em " & Format$(Now, "dd/mm/yyyy hh:nn:ss") & ".", "")
 fim:
     mSeguranca.RestaurarProtecao ws, prot
     Application.EnableEvents = ev
@@ -699,7 +699,11 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
     dIni = LerData(ws.Cells(R_ENT, C_DE).Value, ok1)
     dFim = LerData(ws.Cells(R_ENT, C_ATE).Value, ok2)
     If Not (ok1 And ok2) Then
-        AplicarAlvos = Falhar("As datas De (E98) e Até (G98) precisam ser datas (ou ficar vazias). Nada foi gravado.")
+        AplicarAlvos = Falhar("As datas De (E98) e Até (G98) precisam ser datas. Nada foi gravado.")
+        Exit Function
+    End If
+    If dIni <= 0 Or dFim <= 0 Then                   ' ADR-106: pedido do usuario de 25/11 (a apuracao na tela segue livre)
+        AplicarAlvos = Falhar("Preencha a data De (E98) e a data Até (G98) antes de gravar os alvos. Nada foi gravado.")
         Exit Function
     End If
     If dIni > 0 And dFim > 0 And dIni > dFim Then
@@ -812,7 +816,7 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
                      " a " & DataTxt(pFim(nv)) & ")" & IIf(cond(nv) = "TEMPORARIO", " TEMPORARIO", "")
         End If
     Next nv
-    origem = "MANUAL " & Format$(agora, "dd/mm/yyyy hh:nn") & " " & quemTxt & ": " & partes & " [" & ModoTxt(modo) & "]"
+    origem = "MANUAL " & Format$(agora, "dd/mm/yyyy hh:nn:ss") & " " & quemTxt & ": " & partes & " [" & ModoTxt(modo) & "]"
     ' a origem W e uma so para a linha: o que NAO foi trocado (campo fora do modo ou nivel mantido) e era temporario
     ' (marca do campo no CONDICAO_Nk anterior, AA:AO) continua temporario -- a marca POR CAMPO e mantida no
     ' CONDICAO_Nk novo e herdada na origem; o aviso amarelo so sai quando tudo o que era temporario for substituido
@@ -1010,7 +1014,11 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
     dIni = LerData(Pn().Cells(R_ENT, C_DE).Value, ok1)
     dFim = LerData(Pn().Cells(R_ENT, C_ATE).Value, ok2)
     If Not (ok1 And ok2) Then
-        AplicarAlvosVarios = Falhar("As datas De (E98) e Até (G98) precisam ser datas (ou ficar vazias). Nada foi gravado.")
+        AplicarAlvosVarios = Falhar("As datas De (E98) e Até (G98) precisam ser datas. Nada foi gravado.")
+        Exit Function
+    End If
+    If dIni <= 0 Or dFim <= 0 Then                   ' ADR-106: pedido do usuario de 25/11 (a apuracao na tela segue livre)
+        AplicarAlvosVarios = Falhar("Preencha a data De (E98) e a data Até (G98) antes de gravar os alvos. Nada foi gravado.")
         Exit Function
     End If
     If dIni > 0 And dFim > 0 And dIni > dFim Then
@@ -1316,7 +1324,7 @@ Public Function LiberarManualCore() As String
     On Error GoTo falha
     quemTxt = Quem()
     EstadoManual True, "LIBERADA (exceção temporária): lote " & lote & " · " & an & " · " & quemTxt & " · " & _
-        Format$(Now, "dd/mm/yyyy hh:nn") & ". Gravar, trocar o lote/analito ou fechar a pasta tranca de novo.", _
+        Format$(Now, "dd/mm/yyyy hh:nn:ss") & ". Gravar, trocar o lote/analito ou fechar a pasta tranca de novo.", _
         "LIBERADO|" & k & "|" & quemTxt & "|" & Format$(Now, "dd/mm/yyyy hh:nn:ss"), lote, an
     mLiberado = k
     mAuditoria.Auditar mAuditoria.CAT_CONFIG, "ALVO_MANUAL_LIBERADO", MODULO, 0, Empty, "", lote, 0, an, Empty, Empty, _
@@ -1544,7 +1552,7 @@ Public Function GravarManualCore() As String
             If temD(nv) Then partes = partes & " DP=" & fonteD(nv)
         End If
     Next nv
-    origem = "EXCECAO TEMPORARIA " & Format$(agora, "dd/mm/yyyy hh:nn") & " " & quemTxt & ": " & partes
+    origem = "EXCECAO TEMPORARIA " & Format$(agora, "dd/mm/yyyy hh:nn:ss") & " " & quemTxt & ": " & partes
     mApp.InicioUsuario "Gravando os valores manuais do lote " & lote & "..."
     dentroOp = True
     esp = mLotesBlocos.EspecDoLote(lote, an)
@@ -1984,7 +1992,7 @@ End Function
 
 Private Function LinhaAlerta(ByVal a As Variant) As String
     Dim d As String
-    If IsDate(a(4)) Then d = Format$(CDate(a(4)), "dd/mm/yyyy hh:nn") Else d = Txt(a(4))
+    If IsDate(a(4)) Then d = Format$(CDate(a(4)), "dd/mm/yyyy hh:nn:ss") Else d = Txt(a(4))
     LinhaAlerta = "  lote " & a(1) & " · " & a(2) & " N" & a(3) & " · " & d & " · " & NumTxt(a(5)) & " " & _
                   LCase$(a(8)) & " (LI " & NumTxt(a(6)) & ", LS " & NumTxt(a(7)) & ")"
 End Function
@@ -2108,7 +2116,7 @@ Public Sub AtualizarVistaObs()
                     usado(melhor) = True
                     i = idx(melhor)
                     If IsDate(v(i, OB_C_DATA)) Then
-                        out(q, 1) = Format$(CDate(v(i, OB_C_DATA)), "dd/mm/yyyy hh:nn")
+                        out(q, 1) = Format$(CDate(v(i, OB_C_DATA)), "dd/mm/yyyy hh:nn:ss")
                     Else
                         out(q, 1) = Txt(v(i, OB_C_DATA))
                     End If
@@ -2120,7 +2128,7 @@ Public Sub AtualizarVistaObs()
                     out(q, 7) = Txt(v(i, OB_C_SIT))
                     out(q, 8) = Txt(v(i, OB_C_EQ))
                     out(q, 9) = Txt(v(i, OB_C_ID))
-                    If IsDate(v(i, OB_C_CRIADA)) Then out(q, 10) = Format$(CDate(v(i, OB_C_CRIADA)), "dd/mm/yyyy hh:nn")
+                    If IsDate(v(i, OB_C_CRIADA)) Then out(q, 10) = Format$(CDate(v(i, OB_C_CRIADA)), "dd/mm/yyyy hh:nn:ss")
                 Next q
             End If
         End If
@@ -2141,7 +2149,7 @@ Public Sub AtualizarVistaObs()
             For i = UBound(pv, 1) - 1 To 1 Step -1
                 If StrComp(Txt(pv(i, PA_C_LOTE)), lote, vbTextCompare) = 0 Then
                     ultPar = ""
-                    If IsDate(pv(i, PA_C_DATA)) Then ultPar = Format$(CDate(pv(i, PA_C_DATA)), "dd/mm/yyyy hh:nn")
+                    If IsDate(pv(i, PA_C_DATA)) Then ultPar = Format$(CDate(pv(i, PA_C_DATA)), "dd/mm/yyyy hh:nn:ss")
                     ultPar = "Último parecer do lote " & lote & ": " & ultPar & _
                              " · " & Txt(pv(i, PA_C_QUEM)) & " · " & Txt(pv(i, PA_C_NOBS)) & " observação(ões) · " & _
                              Txt(pv(i, PA_C_TEXTO))

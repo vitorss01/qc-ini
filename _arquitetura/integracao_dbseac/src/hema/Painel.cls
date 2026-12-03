@@ -12,6 +12,7 @@ Private Sub Worksheet_Change(ByVal Target As Range)
         mLotes.EsquecerFiltroRotina
     End If
     If Not Intersect(Target, Me.Range("K3:K4")) Is Nothing Then
+        If Intersect(Target, Me.Range("K4")) Is Nothing Then mApp.AnoEscolhido      ' ADR-105: so o Ano mudou
         mApp.AplicarFiltroAnoMes
         mEstatistica.FiltroMudou
     End If

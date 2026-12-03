@@ -662,7 +662,7 @@ def vencedor_manual(grupos, ids_final):
 def filtro_estatistica(ctx):
     """Reproduz o recorte da aba Estatistica (lido do VBA, nao presumido):
       Hematologia: C..F = INDEX(engEstat) <- mEstatistica.AtualizarEstatisticaAba -> EstatBasica:
-        PARTICIPA=SIM, lote = Estatistica!B4 (exato, vazio = todos), ANO(DATA_HORA) entre B3 e D3 (B3=0: todos),
+        PARTICIPA=SIM, lote = Estatistica!B4 (exato), DIA(DATA_HORA) no periodo do Painel (ADR-105; 0 = sem limite),
         equipamento = selEquipamento (vazio = todos), RESULTADO numerico; DP de duas passadas.
       Bioquimica: C..F = EstatPeriodo(analito, nivel, ..., Estat_Ini_Efetiva, Estat_Fim_Efetiva, Estat_Exclusoes,
         $H$4) -> mEstatPeriodo.Agregar: PARTICIPA=SIM, equipamento do Painel, DIA(DATA_HORA) em [ini, fim]
@@ -677,9 +677,8 @@ def filtro_estatistica(ctx):
                 return int(float(v))
             except (TypeError, ValueError):
                 return 0
-        ano_de, ano_ate = val(e.Range('B3').Value), val(e.Range('D3').Value)
-        if ano_ate < ano_de:
-            ano_ate = ano_de
+        # ADR-105: periodo do Painel por dia (AF3/AF4 = Estat_Ini/Fim_Efetiva; 0 = sem limite)
+        d_de, d_ate = val(e.Range('AF3').Value2), val(e.Range('AF4').Value2)
         lote = cstr(e.Range('B4').Value).strip()
 
         def pred(r, recorte_so=False):
@@ -692,12 +691,13 @@ def filtro_estatistica(ctx):
                 return None
             if not eh_num(r['RESULTADO']):
                 return None
-            if ano_de != 0:
-                dh = r['DATA_HORA']
-                if not isinstance(dh, dt.datetime) or not (ano_de <= dh.year <= ano_ate):
+            dh = r['DATA_HORA']
+            if isinstance(dh, dt.datetime):
+                dia = (dh.replace(tzinfo=None) - dt.datetime(1899, 12, 30)).days
+                if (d_de and dia < d_de) or (d_ate and dia > d_ate):
                     return None
             return (an.upper(), iint(r['NIVEL']))
-        return pred, {'produto': 'Hematologia', 'ano_de': ano_de, 'ano_ate': ano_ate, 'lote': lote, 'equip': eq}
+        return pred, {'produto': 'Hematologia', 'dia_de': d_de, 'dia_ate': d_ate, 'lote': lote, 'equip': eq}
 
     ini = como_data(e.Range('H5').Value)
     fim = como_data(e.Range('J5').Value)
@@ -2178,31 +2178,20 @@ def e16(ctx, fin):
 
 
 def anos_do_lote(ctx, fin):
-    """Pre-condicao (27/11/2026): o recorte da Estatistica da Hematologia vem do estado da producao. Se o lote em B4 nao
-    tem nenhum resultado PARTICIPA=SIM nos anos B3..D3 (ex.: o laboratorio passou ao lote novo 625311 com Ano 2025), as
-    conferencias ficam sem populacao. Ajusta Ano De/Ate NA COPIA para os anos do lote; nao muda o que e verificado.
-    Devolve True se ajustou."""
+    """Pre-condicao: sem nenhum resultado do lote no periodo do Painel nao ha populacao a conferir. ADR-105: a Estatistica
+    da Hematologia segue o Painel, entao o ajuste (NA COPIA) e o proprio filtro do Painel = Tudo. Devolve True se ajustou."""
     q = ctx.q
     if q.bio:
         return False
     pred, desc = filtro_estatistica(ctx)
     if any(pred(r) for r in fin):
         return False
-    lote = desc['lote']
-    anos = sorted({r['DATA_HORA'].year for r in fin if isinstance(r['DATA_HORA'], dt.datetime)
-                   and up(r['PARTICIPA_ESTATISTICA']) == SIM and (not lote or cstr(r['LOTE']).strip() == lote)})
-    if not anos:
-        return False
-    e = q.ws('Estatística')
-    e.Unprotect(SENHA)
-    q.ex.xl.EnableEvents = False
-    try:
-        e.Range('B3').Value = anos[0]
-        e.Range('D3').Value = anos[-1]
-    finally:
-        q.ex.xl.EnableEvents = True
-    print(f'   pre-condicao: lote {lote} sem dados em {desc["ano_de"]}..{desc["ano_ate"]}; Ano De/Até -> '
-          f'{anos[0]}..{anos[-1]} (na copia)', flush=True)
+    p = q.ws('Painel')
+    p.Unprotect(SENHA)
+    p.Range('K4').Value = 'Tudo (sem filtro)'
+    q.ex.esperar()
+    print(f'   pre-condicao: lote {desc["lote"]} sem dados em {desc["dia_de"]}..{desc["dia_ate"]}; Painel -> Tudo (na copia)',
+          flush=True)
     return True
 
 

@@ -240,7 +240,7 @@ A regra do laboratório: Média e DP **próprios**, calculados pelo CIQ. A bula/
 
 1. **Apuração (linhas 97–103).** Escolha o **Lote** (B98, obrigatório), **De** (E98) e **Até** (G98); o analito é o
    do Painel (C3). A tabela mostra, por nível, N, Média, DP e CV% dos resultados **ativos** do lote no período (todos os
-   equipamentos; datas vazias = sem limite) e a Média/DP gravados hoje. Mudar lote ou datas **não grava nada**.
+   equipamentos; na tela, datas vazias = sem limite; **para gravar, De e Até são obrigatórias**) e a Média/DP gravados hoje. Mudar lote ou datas **não grava nada**.
    - Regra do N: **< 2 bloqueia** · **2 a 19 não recomendado** (grava só como TEMPORÁRIO, com uma 2ª confirmação) ·
      **20 a 89 aceitável** · **≥ 90 ideal**.
 2. **Transferir (botão "Aplicar Alvos ao Lote").** O sistema pergunta o que gravar: **1 = Média e DP** (padrão),
@@ -265,6 +265,15 @@ A regra do laboratório: Média e DP **próprios**, calculados pelo CIQ. A bula/
 6. **Parecer técnico (linhas 175–181).** Escreva a razão da ciência e a conduta (A176) e clique em **"Registrar parecer"**: fica registrado com usuário e data/hora e dá ciência a todas as pendentes do lote.
 
 ## 5. Controle externo (CEQ) e Sigma (aba Estatística)
+
+### Filtro único do Painel e da Estatística (ADR-105, entrega 51)
+
+- Lote, Ano, Período, De e Até são **um filtro só**. Pode mudar no Painel ou na Estatística: a outra aba acompanha na hora.
+- Na Estatística, mude **um campo de cada vez**. Uma entrada inválida não altera o filtro.
+- Escolher só o **Ano**, com Período em "Tudo" ou "Personalizado", aplica o ano inteiro.
+- O período muda n, Média, DP, CV, ET e margem. **Não muda** Sigma, classe, plano de CQ, viés do CEQ nem incerteza.
+- Painel com o Lote vazio (TODOS): a Estatística mostra só o lote em uso.
+- **Até em âmbar:** a data esconde os últimos resultados do lote em análise. Escolha "Tudo (sem filtro)" em Período.
 
 **Bias do CEQ.** O programa é escolhido em R4 na Hematologia e por analito em Especificações!AR na Bioquímica. CAP e
 Controllab nunca se misturam. As opções:

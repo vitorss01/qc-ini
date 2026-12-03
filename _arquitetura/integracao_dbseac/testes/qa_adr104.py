@@ -10,6 +10,7 @@ Uso: python qa_adr104.py <Bioquimica|Hematologia> <copia_instalada.xlsm> [saida.
   E02 escolher "Sem especificacao": ETp/Sigma/N/run size "-", X = todas as regras do motor, todas iluminadas, aviso
   E03 so o analito escolhido muda; E04 voltar a fonte devolve tudo igual
   E05 blocos da aba Analitos: fonte nova e ETp "-"
+  E06 topo do Painel segue a fonte sem ATUALIZAR (T50-2)     I02 fumaca do 078 sem especificacao (T50-1)
   I01 reaplicar 068 + 104 nao muda nada (idempotencia)     Y00 arquivo de entrada intacto
 """
 import json
@@ -121,6 +122,58 @@ def executar(produto, caminho, saida):
         q.ex.esperar()
         reg('E04 Voltar à fonte original devolve tudo igual', foto() == antes and p.Range(av).Value == av0
             and [x.Value for x in c.Range('J11:N11').Cells] == il0, {'fonte': f0})
+
+        # T50-2/T50-1 (Tester 03/12): como o profissional faz -- eventos ligados, e a opcao lida pelo motor no meio
+        import instalar_adr078
+        topo = lambda: [[x.Value for x in p.Range(f'{k}7:{k}9').Cells] for k in 'FIJ'] + [
+            [x.Value for x in c.Range('J11:N11').Cells]]
+        xl.EnableEvents = True
+        q.run('mEstatistica.AtualizarEstatistica', teto=900)
+        t0 = topo()
+        s.Range(f'S{ln}').Value = SEM
+        q.ex.esperar()
+        t1 = topo()
+        q.run('mEstatistica.AtualizarEstatistica', teto=900)   # o motor le as especificacoes com a opcao ativa
+        try:
+            instalar_adr078.fumaca(q.wb, q.ex, instalar_adr078.mapa(q.wb, 2 if bio else 3),
+                                   2 if bio else 3, {})
+            i02 = 'OK'
+        except SystemExit as erro:
+            i02 = str(erro)
+        s.Range(f'S{ln}').Value = f0
+        q.ex.esperar()
+        t2 = topo()
+        reg('E06 Topo do Painel (ETp, Sigma, classe e regras) segue a ESPQ FONTE na ida e na volta, sem ATUALIZAR DADOS',
+            all(x in ('-', None, '') for x in t1[0] + t1[1]) and '-' in t1[0] and t1[3] == [1.0] * 5 and t2 == t0,
+            {'antes': t0, 'opcao': t1, 'volta': t2})
+        reg('I02 Fumaça do instalar_adr078 passa com o Painel em analito sem especificação (T50-1)', i02 == 'OK', {'r': i02})
+        # E07: outras fontes, ida e volta, com troca de analito no meio; o ETp do topo = "ETp em uso" da aba Especificações
+        import time
+        outro_an = next(str(s.Range(f'A{r}').Value) for r in range(4, 44) if r != ln and s.Range(f'A{r}').Value
+                        and isinstance(s.Range(f'T{r}').Value, (int, float)))
+        col_et = next(k for k in range(1, 21) if str(s.Cells(3, k).Value or '').strip().upper().startswith('ETP EM USO'))
+        r7, ok7, ts = {}, True, []
+        for fonte in ('FAB', f0, 'VB', f0, SEM, f0):
+            t = time.perf_counter()
+            s.Range(f'S{ln}').Value = fonte
+            ts.append(round(time.perf_counter() - t, 2))
+            for nome in (None, outro_an, sel):                 # None = sem trocar de analito
+                if nome:
+                    p.Range('C3').Value = nome
+                    q.ex.esperar()
+                alvo = s.Cells(ln if nome != outro_an else [r for r in range(4, 44)
+                                                            if str(s.Range(f'A{r}').Value or '') == outro_an][0], col_et).Value
+                f7 = p.Range('F7').Value
+                igual = f7 == alvo if isinstance(alvo, (int, float)) else f7 in ('-', None, '')
+                if str(q.wb.Names('selAnalito').RefersToRange.Value) != (nome or sel) or not igual:
+                    ok7 = False
+                    r7[f'{fonte}/{nome}'] = (f7, alvo, str(q.wb.Names('selAnalito').RefersToRange.Value))
+            if fonte == f0 and topo() != t0:
+                ok7 = False
+                r7[f'volta {len(ts)}'] = topo()
+        reg('E07 FAB, VB e "Sem especificação", ida e volta, com troca de analito: topo do Painel = ETp em uso',
+            ok7, {'ruins': r7, 'segundos_por_edicao': ts, 'outro': outro_an})
+        xl.EnableEvents = False
 
         import instalar_adr068
         import instalar_adr104

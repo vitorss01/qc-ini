@@ -15,6 +15,9 @@ Private Sub Worksheet_Change(ByVal Target As Range)
             Exit Sub
         End If
     End If
-    If Intersect(Target, Me.Range("E4:J43")) Is Nothing Then Exit Sub
+    If Intersect(Target, Me.Range("E4:J43")) Is Nothing Then
+        mEstatistica.EspecificacaoMudou       ' T50-2: fonte (S) ou biblioteca anual -> ETp do topo do Painel
+        Exit Sub
+    End If
     mLotes.ParametroEditado Target
 End Sub

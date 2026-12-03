@@ -321,6 +321,13 @@ def executar(produto, caminho, saida):
         res3['vazio'] = txt(run('AplicarAlvos'))
         escrever_secao('TODOS', d_ini, fim_aceit)
         res3['todos'] = txt(run('AplicarAlvos'))
+        escrever_secao(lote, None, fim_aceit)                 # ADR-106: De e Ate obrigatorios para gravar
+        resp('1|SIM|SIM')
+        res3['sem_de'] = txt(run('AplicarAlvos'))
+        escrever_secao(lote, d_ini, None)
+        res3['sem_ate'] = txt(run('AplicarAlvos'))
+        res3['varios_sem_ate'] = txt(run('AplicarAlvosVarios', AN))
+        resp('')
         escrever_secao('QA_LOTE_INEXISTENTE', d_ini, fim_aceit)
         res3['inexistente'] = txt(run('AplicarAlvos'))
         ls.Unprotect(SENHA)
@@ -334,10 +341,11 @@ def executar(produto, caminho, saida):
         ls.Cells(dup, 16).ClearContents()
         ls.Protect(SENHA, False, True, True, True)
         q.run('mLotes.InvalidarLotes', teto=60)
-        reg('A03 Lote vazio, TODOS, inexistente e chave duplicada abortam (ERRO com o motivo); nada gravado',
+        reg('A03 Lote vazio, TODOS, inexistente, chave duplicada e datas vazias (ADR-106) abortam (ERRO com o motivo); nada gravado',
             res3['vazio'].startswith('ERRO|') and 'B98' in res3['vazio']
             and res3['todos'].startswith('ERRO|') and 'B98' in res3['todos']
             and res3['inexistente'].startswith('ERRO|') and 'registro' in res3['inexistente']
+            and all(res3[k].startswith('ERRO|') and 'Preencha a data' in res3[k] for k in ('sem_de', 'sem_ate', 'varios_sem_ate'))
             and res3['duplicado'].startswith('ERRO|') and 'duplicada' in res3['duplicado'] and linha_ls() == antes,
             {k: v[:160] for k, v in res3.items()})
 

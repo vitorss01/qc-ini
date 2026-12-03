@@ -281,6 +281,7 @@ Private Function Publicar(ByVal lo As ListObject, ByRef m As Variant, ByVal n As
                           ByRef mudou As Boolean) As Long
     Dim idx As Object, h As Variant, nc As Long, j As Long, i As Long, mapa() As Long, atual As Variant, nAt As Long
     Dim r0 As Long, k As Long, out() As Variant, ws As Worksheet, prot As Boolean, temTexto As Boolean, nE As Long, sE As String
+    Dim fmtD As String
     mudou = False
     Set idx = CreateObject("Scripting.Dictionary")
     For j = LBound(nomes) To UBound(nomes)
@@ -323,6 +324,17 @@ Private Function Publicar(ByVal lo As ListObject, ByRef m As Variant, ByVal n As
         If n = 0 Then lo.DataBodyRange.Delete Else lo.Resize lo.HeaderRowRange.Resize(n + 1, nc)
     ElseIf n > nAt Then
         lo.Resize lo.HeaderRowRange.Resize(n + 1, nc)
+        ' 03/12/2026: a linha nova nasce com o formato guardado na tabela, que ja virou m/d/yyyy duas vezes (11/11 e 03/12)
+        ' com as linhas antigas certas. Colunas de data seguem a ultima linha que ja existia.
+        If nAt > 0 Then
+            For j = 1 To nc
+                fmtD = CStr(lo.DataBodyRange.Cells(nAt, j).NumberFormat)
+                If InStr(1, fmtD, "dd/mm", vbTextCompare) > 0 Then
+                    If CStr(lo.DataBodyRange.Cells(nAt + 1, j).NumberFormat) <> fmtD Then _
+                        lo.DataBodyRange.Cells(nAt + 1, j).Resize(n - nAt, 1).NumberFormat = fmtD
+                End If
+            Next j
+        End If
     End If
     If n >= r0 Then
         k = n - r0 + 1
