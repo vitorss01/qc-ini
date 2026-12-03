@@ -65,6 +65,12 @@ qa_adr086 11/0 (o Y06 do teste parcial era da cadeia incompleta). qa_adr087 R02 
 12/3/2026: o mesmo defeito do F02, já na produção 50) corrigido em `mCalibracao.AcrescentarLinha`: 14/0 na Hema e R02 OK
 na Bio. O V02 da Bio (botão adr102_liberar 4 pt sobre o texto, desde a 48) foi para o BK-38. **Gate e troca: 04/12/2026**, a pedido do usuário.
 
+**Reinstalação com a opção salva (item 4 da 50, T50-1), 03/12:** cópia de `d6060cf` com um analito em "Sem especificação"
+(WBC na Hema, Proteína total na Bio) e os 38 instaladores do `entregar.py` por cima. **PASS em todos os passos nos dois
+produtos**: a opção fica mantida e as outras fontes iguais. O estado final é igual ao da cópia de referência (Estatística,
+plano, Painel, Especificações, Analitos e regras iluminadas), e o analito fica sem ETp e com as regras do serviço. A única
+diferença é a hora de apuração no texto de A103 do Painel da Hema. Cobre o BK-33 e fecha o item 4 da 50.
+
 **Achado na produção 50 (F02, P2, só apresentação):** a coluna DATA de `tblCQ_Final` e `tblDB_Recebimento` guarda m/d/yyyy
 para linha nova; as linhas novas do ATUALIZAR podem mostrar mês/dia (DATA_HORA certa). Já tinha acontecido em 11/11. A 51
 corrige no instalador 094 (`linha_nova`) e no `mEtlSync.Publicar`.
