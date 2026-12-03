@@ -64,7 +64,10 @@ Retomada do `adr101` em diante na mesma pasta, com árvore limpa de `d01bc76` e 
 
 ### Entrega 51 (ADR-105 e ADR-106): código escrito, NÃO executado no Excel, não commitado
 
-Depois da troca da 50 e do Tester. Escolher só o Ano = "Ano inteiro" aguarda o sim do usuário (bloqueia só a troca).
+Depois da troca da 50 e do Tester. Escolher só o Ano = "Ano inteiro": **confirmado pelo usuário em 03/12**.
+
+**Senhas e repositório (decisão do usuário, 03/12):** "pode deixar assim como está sem senhas mesmo - quando concluir
+colocaremos". OC-0067/BK-05 fica para a conclusão do projeto; não tratar antes nem perguntar de novo.
 
 ### Fila depois da 50: Estatística igual ao Painel (decisão do usuário, 02/12/2026) — histórico do pedido
 
