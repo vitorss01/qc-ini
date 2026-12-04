@@ -3,7 +3,7 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
-> **04/12/2026:** a entrega 51 está em produção nos dois produtos (ver a seção dela). A 52 (ADR-107) está em teste em cópia.
+> **04/12/2026:** a entrega 51 está em produção nos dois produtos (ver a seção dela). A 52 (ADR-107) está **testada em cópia e pronta para o gate** (commit `fb991a0`); aguarda o OK do usuário, com os dois arquivos fechados.
 
 ## Release: entrega 50 (ADR-104) — em produção nos dois produtos desde 03/12/2026, RC aprovado com ressalvas
 
@@ -84,7 +84,7 @@ diferença é a hora de apuração no texto de A103 do Painel da Hema. Cobre o B
 para linha nova; as linhas novas do ATUALIZAR podem mostrar mês/dia (DATA_HORA certa). Já tinha acontecido em 11/11. A 51
 corrige no instalador 094 (`linha_nova`) e no `mEtlSync.Publicar`.
 
-### Entrega 52 (ADR-107), na fila: CEQ digitado pelo técnico, data, CAP x Controllab pelo Painel
+### Entrega 52 (ADR-107), testada em cópia, aguarda gate: CEQ digitado pelo técnico, data, CAP x Controllab pelo Painel
 
 Pedido do usuário em 03/12/2026 (exceção de escopo do dono do produto). Parecer do release manager no mesmo dia:
 
@@ -109,6 +109,18 @@ Pedido do usuário em 03/12/2026 (exceção de escopo do dono do produto). Parec
 6. BI (C52-7): **não corrigir**; fica no BK-37.
 
 Nada disso entra na 51.
+
+**Resultado em cópia (04/12/2026, código `fb991a0`, cópias da produção 51):**
+
+- qa_adr107: Hema 9/0, Bio 8/0. qa_rodadas_cv 12/0 nos dois (R00: 0 diferença contra a produção 51). qa_fluxo_ceq 13/0
+  nos dois. qa_adr090 (Hema) 23/0. qa_adr087: Hema 14/0; Bio 13/1 (V02 = botão `adr102_liberar`, BK-38, anterior à 52).
+- Regressão depois da revisão: qa_desempenho, qa_incerteza, qa_adr089, qa_adr085, qa_seguranca, qa_adr105 e qa_adr092
+  passaram nos dois (7/7 por produto, 0 FAIL).
+- Cadeia inteira dos instaladores (`--sem-testes`, cópia limpa do `fb991a0`): os dois instalados e blindados (TRAVADO),
+  089/090/107 OK, produção não tocada. Reinstalar o 107 dá 0 mudança.
+- Revisão independente: nenhum P0/P1; 5 correções na 52; BK-39 a BK-43 no backlog (ver ADR-107).
+
+**Próximo passo da 52:** com o OK do usuário e os dois arquivos fechados, `entregar.py` (gate) e a troca da produção.
 
 ### Próxima ação objetiva
 
