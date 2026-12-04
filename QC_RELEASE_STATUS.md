@@ -3,6 +3,8 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
+> **04/12/2026:** a entrega 51 está em produção nos dois produtos (ver a seção dela). A 52 (ADR-107) está em teste em cópia.
+
 ## Release: entrega 50 (ADR-104) — em produção nos dois produtos desde 03/12/2026, RC aprovado com ressalvas
 
 **Fase:** ETAPA 7 concluída em 03/12/2026. Relatório: `_arquitetura/agentes/relatorios/2026-12-03_RELEASE_entrega50.md`.
@@ -54,7 +56,14 @@ Produto no commit `d01bc76`. Validação independente: `2026-12-03_TESTER_entreg
 - **Senhas e repositório (OC-0067/BK-05): só na conclusão do projeto.** Não tratar antes nem perguntar de novo.
 - A Estatística reflete o Painel e o filtro vale nas duas abas (ADR-105). Escolher só o Ano = "Ano inteiro".
 
-### Entrega 51 (ADR-105, ADR-106, T50-1, T50-2 e datas de linha nova): validada em cópia, commitada; gate em 04/12
+### Entrega 51 (ADR-105, ADR-106, T50-1, T50-2 e datas de linha nova): EM PRODUÇÃO nos dois desde 04/12/2026
+
+**Gate (03/12 à noite → 04/12, cópia limpa de `618651b`, `--direcionada` + 12 `--com`, MODO_FONTE=SEAC):** 30/30 suítes OK
+por produto, 0 FAIL (qa_fluxo_ceq com 1 ALERTA, como antes). Produção trocada e sha conferido:
+Bio `74952adfca14edb3…` (36.807.539 bytes, backup `_backup_pre_integracao_2026-12-03_2218`),
+Hema `b5f1ca69a5144d3c…` (41.055.891 bytes, backup `_backup_pre_integracao_2026-12-04_0050`). Falta: Tester VALIDAR e
+relatório de release da 51; ATUALIZAR DADOS na produção (a cópia tinha dados até 25/11) pelo laboratório ou por
+`aplicar_atualizar.py`.
 
 Inclui o filtro único Painel = Estatística, as datas obrigatórias para gravar alvos e os segundos nas data-hora. Requisitos:
 `2026-12-03_REQUISITOS.md` (o que não entrou: BK-35). O RC da 50 **não** cobre a 51.
@@ -89,9 +98,17 @@ Pedido do usuário em 03/12/2026 (exceção de escopo do dono do produto). Parec
 | C52-6 | Teste de ponta a ponta com o Controllab (o qa_fluxo_ceq usa só o CAP) | P2 |
 | C52-7 | BI: `BiasEQ(an2, anoBI, "SIGNED")` sem provedor/rodada pode juntar CAP e Controllab (BK-37) | P2 até medir; critério estatístico: autorização |
 
-Decisões do usuário pendentes: se a janela também falhou; quem digita na célula; "sem limites" = sem teto de linhas ou
-sem limites de aceitação; data obrigatória só nos novos e só informativa; seletor da Hema global ou por analito; corrigir o
-BI (C52-7). Nada disso entra na 51.
+**Decisões do usuário (03/12/2026, à noite):**
+
+1. O que falhou foi digitar nas células ("as células estavam trancadas"); a janela não foi usada. C52-1 fica P2.
+2. Digitam na célula: **técnico, analista e ADM**. Fórmulas e colunas calculadas continuam bloqueadas.
+3. "Sem limites" = **sem limite de linhas** (C52-2). Os limites de aceitação do provedor não mudam.
+4. Data: **obrigatória, e os resultados antigos serão preenchidos** pelo laboratório. Até lá, a linha sem data avisa. A
+   data não entra no cálculo do viés.
+5. Provedor de referência na Hema: **por analito, pelo Painel, como na Bio**.
+6. BI (C52-7): **não corrigir**; fica no BK-37.
+
+Nada disso entra na 51.
 
 ### Próxima ação objetiva
 
