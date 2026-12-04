@@ -33,6 +33,7 @@ import codigo_atual  # noqa: E402
 import instalar_frm_inativar  # noqa: E402
 import ceq_form_spec  # noqa: E402
 from instalar_seguranca_usuarios import foto_protecao, devolver_protecao  # noqa: E402
+import instalar_adr107  # noqa: E402  (ADR-107: Z3 sem o teto de linhas)
 
 MUDANCAS = []
 ABAS_CEQ = {'EQA.CAP_Dados': 'CAP', 'EQA.Controllab_Dados': 'Controllab'}
@@ -72,7 +73,8 @@ def abas_ceq(wb):
                 raise SystemExit(f'{aba}!Z2 inesperada: {z2!r} -- nada foi salvo')
             ws.Range('Z2').Formula = Z2
             MUDANCAS.append(f'{aba} Z2 (carimbo por formula)')
-        z3 = str(ws.Range('Z3').Formula)
+        # ADR-107: o Z3 sem as faixas de 5.000 linhas volta a forma deste instalador so para a conferencia
+        z3 = instalar_adr107.desfazer_faixas(ws.Range('Z3').Formula, aba)
         # ADR-090 (OC-0053) envolve esta formula: "=IF(<formula sobrescrita>,aviso," + Z3 do 089 + ")". Ja instalado.
         ja_090 = 'SOBRESCRITA' in z3 and norm(z3).endswith(norm(z3_novo(prov)[1:] + ')'))
         if not ja_090 and norm(z3) != norm(z3_novo(prov)):

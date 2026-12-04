@@ -47,7 +47,8 @@ Public Const ABA_CAP As String = "EQA.CAP_Dados"
 Public Const ABA_CTL As String = "EQA.Controllab_Dados"
 
 Public Const BASE_R0 As Long = 2          ' linha 1 e cabecalho
-Public Const BASE_RN As Long = 5001
+' ADR-107: sem teto de linhas. Antes BASE_RN = 5001 e a consolidacao parava em silencio na linha 5.000 (o resto nao
+' entrava no vies). Agora a base vai ate onde for preciso; quem le usa UltimaLinhaBase.
 Public Const BASE_NCOL As Long = 21
 
 ' colunas da EQA_Base
@@ -147,6 +148,26 @@ End Function
 Private Function UltimaLinha(ByVal ws As Worksheet) As Long
     UltimaLinha = ws.Cells(ws.Rows.Count, D_ANALITO).End(xlUp).Row
     If UltimaLinha < D_R0 Then UltimaLinha = D_R0 - 1
+End Function
+
+' ADR-107: linhas com analito numa aba de digitacao (o tamanho que a consolidacao precisa reservar)
+Private Function LinhasDigitadas(ByVal ws As Worksheet) As Long
+    If ws Is Nothing Then Exit Function
+    LinhasDigitadas = UltimaLinha(ws) - D_R0 + 1
+    If LinhasDigitadas < 0 Then LinhasDigitadas = 0
+End Function
+
+' ADR-107: ultima linha da EQA_Base com chave (coluna U) ou provedor (A); nunca menor que BASE_R0, para que a leitura
+' BASE_R0..UltimaLinhaBase seja sempre uma matriz. O mapa W:Y nao entra na conta.
+Public Function UltimaLinhaBase() As Long
+    Dim ws As Worksheet, a As Long, u As Long
+    UltimaLinhaBase = BASE_R0
+    Set ws = AbaPorNome(EQA_BASE)
+    If ws Is Nothing Then Exit Function
+    a = ws.Cells(ws.Rows.Count, B_PROVEDOR).End(xlUp).Row
+    u = ws.Cells(ws.Rows.Count, B_CHAVE).End(xlUp).Row
+    If u > a Then a = u
+    If a > UltimaLinhaBase Then UltimaLinhaBase = a
 End Function
 
 
@@ -258,22 +279,29 @@ Public Function ConsolidacaoPendente() As Boolean
         If Not ws Is Nothing Then
             If CStr(p) = ABA_CAP Then prov = "CAP" Else prov = "Controllab"
             If NumCel(ws.Range(MARCA_EDICAO).Value) > t Then ConsolidacaoPendente = True: Exit Function
-            If Application.WorksheetFunction.CountA(ws.Range("D2:D5000")) <> _
-               Application.WorksheetFunction.CountIf(b.Range("A2:A5001"), prov) Then ConsolidacaoPendente = True: Exit Function
+            ' ADR-107: as colunas inteiras (antes D2:D5000 e A2:A5001)
+            If Application.WorksheetFunction.CountA(ws.Range(ws.Cells(D_R0, D_ANALITO), ws.Cells(ws.Rows.Count, D_ANALITO))) <> _
+               Application.WorksheetFunction.CountIf(b.Range(b.Cells(BASE_R0, B_PROVEDOR), b.Cells(b.Rows.Count, B_PROVEDOR)), prov) _
+               Then ConsolidacaoPendente = True: Exit Function
         End If
     Next p
 sai:
 End Function
 
 ' Marca de edicao direta numa aba de digitacao (Worksheet_Change da aba): o Z3 passa a avisar.
+' ADR-107: a coluna Data (Y) encosta a tabela no Z4; com a aba liberada e a auto-expansao ligada, gravar o Z4 puxaria a
+' coluna Z para dentro da tabela. A auto-expansao fica desligada so durante a gravacao (o valor do usuario volta).
 Public Sub MarcarEdicaoCEQ(ByVal ws As Worksheet)
-    Dim prot As Boolean, ev As Boolean
+    Dim prot As Boolean, ev As Boolean, ax As Boolean
     On Error Resume Next
     ev = Application.EnableEvents
     Application.EnableEvents = False
+    ax = Application.AutoCorrect.AutoExpandListRange
+    Application.AutoCorrect.AutoExpandListRange = False
     prot = mSeguranca.LiberarEscritaRapida(ws)
     ws.Range(MARCA_EDICAO).Value = InstanteCEQ()
     mSeguranca.RestaurarProtecao ws, prot
+    Application.AutoCorrect.AutoExpandListRange = ax
     Application.EnableEvents = ev
 End Sub
 
@@ -307,8 +335,13 @@ Private Sub ConsolidarBase(ByVal recalcular As Boolean, ByVal origem As String)
     Dim mapa As Object
     Set mapa = CarregarMapa()
 
-    Dim saida() As Variant
-    ReDim saida(1 To BASE_RN - BASE_R0 + 1, 1 To BASE_NCOL)
+    ' ADR-107: a saida tem o tamanho das duas abas de digitacao juntas (sem teto) e a leitura/limpeza da base vai ate a
+    ' sua ultima linha de agora (ultAntes) -- o que sobrar de uma consolidacao maior anterior e apagado
+    Dim saida() As Variant, cap As Long, ultAntes As Long, ultLimpa As Long
+    cap = LinhasDigitadas(AbaPorNome(ABA_CAP)) + LinhasDigitadas(AbaPorNome(ABA_CTL))
+    If cap < 1 Then cap = 1
+    ReDim saida(1 To cap, 1 To BASE_NCOL)
+    ultAntes = UltimaLinhaBase()
 
     Dim k As Long, nCAP As Long, nCTL As Long, semCanon As Long, dup As Long
     Dim vistos As Object
@@ -320,7 +353,7 @@ Private Sub ConsolidarBase(ByVal recalcular As Boolean, ByVal origem As String)
     Dim manual As Object, antigo As Variant, ia As Long, nMan As Long
     Set manual = CreateObject("Scripting.Dictionary")
     manual.CompareMode = 1
-    antigo = wb.Range(wb.Cells(BASE_R0, 1), wb.Cells(BASE_RN, BASE_NCOL)).Value
+    antigo = wb.Range(wb.Cells(BASE_R0, 1), wb.Cells(ultAntes, BASE_NCOL)).Value
     For ia = 1 To UBound(antigo, 1)
         If Txt(antigo(ia, B_CHAVE)) <> "" Then
             If UCase$(Txt(antigo(ia, B_USO))) = USO_SIM Or UCase$(Txt(antigo(ia, B_USO))) = USO_NAO Then
@@ -347,7 +380,9 @@ Private Sub ConsolidarBase(ByVal recalcular As Boolean, ByVal origem As String)
     ' dava erro 1004 (ADR-046: cada rotina que escreve trata a propria janela)
     protB = mSeguranca.LiberarEscritaRapida(wb)
     On Error GoTo devolve
-    wb.Range(wb.Cells(BASE_R0, 1), wb.Cells(BASE_RN, BASE_NCOL)).ClearContents
+    ultLimpa = ultAntes
+    If BASE_R0 + k - 1 > ultLimpa Then ultLimpa = BASE_R0 + k - 1
+    wb.Range(wb.Cells(BASE_R0, 1), wb.Cells(ultLimpa, BASE_NCOL)).ClearContents
 
     If k > 0 Then
         Dim bloco() As Variant, r As Long, c As Long
@@ -444,7 +479,7 @@ Private Function Consolidar(ByVal ws As Worksheet, ByVal provedor As String, _
     Dim i As Long, n As Long, canon As String, ch As String, mk As String
     For i = 1 To UBound(d, 1)
         If Txt(d(i, D_ANALITO)) = "" Then GoTo prox
-        If k >= BASE_RN - BASE_R0 + 1 Then Exit For
+        ' ADR-107: sem teto (antes: Exit For em 5.000 linhas, em silencio). saida() tem o tamanho das duas abas.
 
         mk = UCase$(provedor) & "|" & UCase$(Txt(d(i, D_ANALITO)))
         canon = ""

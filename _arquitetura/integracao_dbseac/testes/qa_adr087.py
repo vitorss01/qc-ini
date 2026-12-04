@@ -27,6 +27,7 @@ Uso: python qa_adr087.py <Bioquimica|Hematologia> <copia_instalada.xlsm> <saida.
 """
 import json
 import os
+import time
 import sys
 import traceback
 
@@ -234,10 +235,11 @@ def executar(produto, caminho, saida):
         def campos(**kw):
             base_c = {'prov': 'CAP', 'rod': 'QA-087 Rodada', 'ano': '2026', 'an': 'QA Analito 087', 'am': 'QA-01',
                       'res': '12,5', 'alvo': '12', 'sd': '0,5', 'sdi': '1', 'linf': '10', 'lsup': '14',
-                      'aval': 'Acceptable', 'nlabs': '100', 'unid': 'mg/dL', 'pag': '3', 'arq': 'qa_087.pdf'}
+                      'aval': 'Acceptable', 'nlabs': '100', 'unid': 'mg/dL', 'pag': '3', 'arq': 'qa_087.pdf',
+                      'data': time.strftime('%d/%m/%Y')}                      # ADR-107: data obrigatoria
             base_c.update(kw)
             return [base_c[k] for k in ('prov', 'rod', 'ano', 'an', 'am', 'res', 'alvo', 'sd', 'sdi', 'linf', 'lsup',
-                                        'aval', 'nlabs', 'unid', 'pag', 'arq')]
+                                        'aval', 'nlabs', 'unid', 'pag', 'arq', 'data')]
 
         def salvar(cs):
             return str(q.ex.xl.Run(f"'{q.wb.Name}'!mCEQForm.SalvarCEQ", cs))

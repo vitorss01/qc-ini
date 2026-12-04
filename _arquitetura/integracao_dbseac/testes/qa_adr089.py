@@ -145,10 +145,11 @@ def executar(produto, caminho, saida):
         def campos(**kw):
             c = {'prov': 'CAP', 'rod': rod, 'ano': str(ano), 'an': nome_cap, 'am': 'QA089-01', 'res': '110',
                  'alvo': '100', 'sd': '5', 'sdi': '', 'linf': '', 'lsup': '', 'aval': 'Acceptable', 'nlabs': '',
-                 'unid': '', 'pag': '', 'arq': 'TESTE-AUDITORIA qa_adr089'}
+                 'unid': '', 'pag': '', 'arq': 'TESTE-AUDITORIA qa_adr089',
+                 'data': time.strftime('%d/%m/%Y')}                                # ADR-107: data obrigatoria
             c.update(kw)
             return [c[k] for k in ('prov', 'rod', 'ano', 'an', 'am', 'res', 'alvo', 'sd', 'sdi', 'linf', 'lsup', 'aval',
-                                   'nlabs', 'unid', 'pag', 'arq')]
+                                   'nlabs', 'unid', 'pag', 'arq', 'data')]
 
         def base_por_chave(ch):
             v = base.Range('A2:U5001').Value

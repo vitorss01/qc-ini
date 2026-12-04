@@ -35,6 +35,9 @@ Public Const CQ_NLABS As Long = 13
 Public Const CQ_UNID As Long = 14
 Public Const CQ_PAG As Long = 17
 Public Const CQ_ARQ As Long = 18
+' ADR-107: Data do resultado do CEQ -- coluna nova no FIM da tabela (depois das formulas S..X), achada pelo cabecalho.
+' Obrigatoria (janela e realce da linha sem data); informativa: nao entra no vies, ET, Sigma nem na EQA_Base.
+Public Const CQ_DATA_CAB As String = "Data do resultado"
 ' ADR-089 (OC-0032): o que estava selecionado numa aba de digitacao antes da edicao direta (o "antes" da trilha)
 Private mSelAba As String
 Private mSelEnd As String
@@ -56,6 +59,41 @@ Public Sub AbrirCEQ()
     f.Show
     Unload f
 End Sub
+
+' ADR-107: indice (1-based, na tabela) da coluna "Data do resultado"; 0 = a tabela ainda nao tem a coluna.
+Public Function ColDataCEQ(ByVal lo As ListObject) As Long
+    On Error Resume Next
+    If lo Is Nothing Then Exit Function
+    ColDataCEQ = lo.ListColumns(CQ_DATA_CAB).Index
+End Function
+
+' ADR-107: data digitada (dd/mm/aaaa, dd/mm/aa com 4 digitos de ano exigidos) ou valor de data da celula.
+' ok = False quando nao e uma data valida; vazio = Empty e ok = True (quem chama decide se e obrigatoria).
+Public Function DataCEQ(ByVal v As Variant, ByRef ok As Boolean) As Variant
+    Dim t As String, p As Variant, d As Long, m As Long, a As Long
+    ok = True
+    DataCEQ = Empty
+    If IsError(v) Or IsNull(v) Or IsEmpty(v) Then Exit Function
+    If VarType(v) = vbDate Then DataCEQ = DateValue(v): Exit Function
+    If IsNumeric(v) And VarType(v) <> vbString Then
+        If CDbl(v) >= 1 And CDbl(v) < 2958466 Then DataCEQ = CDate(Int(CDbl(v))) Else ok = False
+        Exit Function
+    End If
+    t = Trim$(CStr(v))
+    If Len(t) = 0 Then Exit Function
+    t = Replace(Replace(t, "-", "/"), ".", "/")
+    p = Split(t, "/")
+    ok = False
+    If UBound(p) <> 2 Then Exit Function
+    ' so algarismos (IsNumeric aceitava "1,5" e "2e1"; revisao de 04/12)
+    If Not ((Trim$(p(0)) Like "#" Or Trim$(p(0)) Like "##") And (Trim$(p(1)) Like "#" Or Trim$(p(1)) Like "##")) Then Exit Function
+    If Not (Trim$(p(2)) Like "####") Then Exit Function
+    d = CLng(p(0)): m = CLng(p(1)): a = CLng(p(2))
+    If a < 1990 Or a > 2100 Or m < 1 Or m > 12 Or d < 1 Or d > 31 Then Exit Function
+    If Day(DateSerial(a, m, d)) <> d Then Exit Function          ' 31/02 nao existe
+    DataCEQ = DateSerial(a, m, d)
+    ok = True
+End Function
 
 Public Function TabelaCEQ(ByVal provedor As String) As ListObject
     Dim nome As String, ws As Worksheet
@@ -195,7 +233,7 @@ End Function
 ' ADR-089: os 16 campos de um registro gravado (a ordem da janela: Provedor, Rodada, Ano, Analito, Amostra, Resultado,
 ' Alvo, SD, SDI, LimInf, LimSup, Avaliacao, NLabs, Unidade, Pagina, Arquivo). Empty se a linha nao e registro.
 Public Function LinhaCEQ(ByVal provedor As String, ByVal linha As Long) As Variant
-    Dim lo As ListObject, ws As Worksheet, c0 As Long, out(0 To 15) As String, k As Long, cols As Variant
+    Dim lo As ListObject, ws As Worksheet, c0 As Long, out(0 To 16) As String, k As Long, cols As Variant, cd As Long, dv As Variant
     On Error GoTo sai
     Set lo = TabelaCEQ(provedor)
     If Not LinhaDaTabela(lo, linha) Then Exit Function
@@ -206,6 +244,12 @@ Public Function LinhaCEQ(ByVal provedor As String, ByVal linha As Long) As Varia
     For k = 0 To 15
         out(k) = TxtCel(ws.Cells(linha, c0 + cols(k)).Value)
     Next k
+    ' ADR-107: o 17o campo e a data (dd/mm/aaaa; vazio se a linha ainda nao tem)
+    cd = ColDataCEQ(lo)
+    If cd > 0 Then
+        dv = ws.Cells(linha, c0 + cd).Value
+        If VarType(dv) = vbDate Then out(16) = Format$(dv, "dd/mm/yyyy") Else out(16) = TxtCel(dv)
+    End If
     LinhaCEQ = out
 sai:
 End Function
@@ -213,7 +257,7 @@ End Function
 Private Function NomesCampos() As Variant
     NomesCampos = Array("", "Provedor", "Rodada / Survey", "Ano", "Analito", "Amostra", "Seu resultado", "Valor-alvo", "SD", _
                         "SDI", "Limite inferior", "Limite superior", "Avaliação", "Nº de laboratórios", "Unidade", "Página", _
-                        "Arquivo fonte")
+                        "Arquivo fonte", "Data")
 End Function
 
 ' "CAP C-A 2025 · Glucose, serum · CHM-01 (resultado 110)" -- para a confirmacao da exclusao e a trilha.
@@ -244,7 +288,7 @@ End Function
 Private Function DiferencasCEQ(ByVal a As Variant, ByVal b As Variant) As String
     Dim k As Long, nomes As Variant, s As String
     nomes = NomesCampos()
-    For k = 0 To 15
+    For k = 0 To 16                                ' ADR-107: 16 = Data
         If StrComp(CStr(a(k)), CStr(b(k)), vbBinaryCompare) <> 0 Then
             s = s & IIf(Len(s) > 0, "; ", "") & nomes(k + 1) & ": " & IIf(Len(a(k)) = 0, "(vazio)", a(k)) & " " & _
                 ChrW$(8594) & " " & IIf(Len(b(k)) = 0, "(vazio)", b(k))
@@ -441,7 +485,7 @@ Private Function GravarCEQ(ByVal campos As Variant, ByVal linhaAlvo As Long) As 
     Dim prov As String, rod As String, ano As String, an As String, am As String, i As Long
     Dim lo As ListObject, ws As Worksheet, v As Variant, r As Long, prot As Boolean, ev As Boolean, sE As String
     Dim nums(1 To 16) As Variant, ok As Boolean, aviso As String, livre As Long, nomes As Variant
-    Dim antes As Variant, depois As Variant, dif As String
+    Dim antes As Variant, depois As Variant, dif As String, dtR As Variant, cData As Long
     On Error GoTo falha
     nomes = NomesCampos()
     prov = Trim$(CStr(campos(0))): rod = Trim$(CStr(campos(1))): ano = Trim$(CStr(campos(2)))
@@ -459,6 +503,12 @@ Private Function GravarCEQ(ByVal campos As Variant, ByVal linhaAlvo As Long) As 
     Next cn
     If IsEmpty(nums(6)) Then GravarCEQ = "ERRO|6|Informe o resultado do laboratório.": Exit Function
     If Len(Trim$(CStr(campos(11)))) = 0 Then GravarCEQ = "ERRO|12|Informe a avaliação do provedor.": Exit Function
+    ' ADR-107: data do resultado obrigatoria (decisao do usuario, 03/12/2026); nao pode ser futura
+    If UBound(campos) < 16 Then GravarCEQ = "ERRO|17|Informe a data do resultado (dd/mm/aaaa).": Exit Function
+    dtR = DataCEQ(campos(16), ok)
+    If Not ok Then GravarCEQ = "ERRO|17|Data do resultado inválida: use dd/mm/aaaa (ex.: 15/03/2026).": Exit Function
+    If IsEmpty(dtR) Then GravarCEQ = "ERRO|17|Informe a data do resultado (dd/mm/aaaa).": Exit Function
+    If dtR > Date Then GravarCEQ = "ERRO|17|A data do resultado não pode ser depois de hoje.": Exit Function
     If Not IsEmpty(nums(10)) And Not IsEmpty(nums(11)) Then
         If nums(10) > nums(11) Then GravarCEQ = "ERRO|10|O limite inferior está maior que o superior.": Exit Function
     End If
@@ -468,6 +518,9 @@ Private Function GravarCEQ(ByVal campos As Variant, ByVal linhaAlvo As Long) As 
     Set lo = TabelaCEQ(prov)
     If lo Is Nothing Then GravarCEQ = "ERRO|1|A tabela de digitação do " & prov & " não foi encontrada.": Exit Function
     Set ws = lo.Parent
+    cData = ColDataCEQ(lo)
+    If cData = 0 Then GravarCEQ = "ERRO|17|A aba " & ws.Name & " ainda não tem a coluna " & ChrW$(8220) & CQ_DATA_CAB & _
+                                  ChrW$(8221) & " (instalação do ADR-107). Nada foi gravado.": Exit Function
     If linhaAlvo > 0 Then
         antes = LinhaCEQ(prov, linhaAlvo)
         If Not IsArray(antes) Then
@@ -528,6 +581,9 @@ Private Function GravarCEQ(ByVal campos As Variant, ByVal linhaAlvo As Long) As 
         ws.Cells(r, lo.Range.Column + CQ_PAG - 1).Value = nums(15)
     End If
     ws.Cells(r, lo.Range.Column + CQ_ARQ - 1).Value = "'" & Trim$(CStr(campos(15)))
+    ws.Cells(r, lo.Range.Column + cData - 1).NumberFormat = "dd/mm/yyyy"          ' ADR-107
+    ws.Cells(r, lo.Range.Column + cData - 1).Value = CDate(dtR)
+    If Len(Txt(ws.Cells(r, lo.Range.Column + CQ_PROV - 1).Value)) > 0 Then GarantirLinhaNovaCEQ lo   ' a ultima fica vazia
     mSeguranca.RestaurarProtecao ws, prot
     Application.EnableEvents = ev
     On Error Resume Next
@@ -542,7 +598,8 @@ Private Function GravarCEQ(ByVal campos As Variant, ByVal linhaAlvo As Long) As 
                                 " linha " & r
     Else
         mAuditoria.RegistrarLog "CEQ_REGISTRADO", prov & " | " & rod & " | " & ano & " | " & an & " | " & am & " | resultado " & _
-                                CStr(nums(6)) & " | avaliação " & Trim$(CStr(campos(11))) & " | aba " & ws.Name & " linha " & r
+                                CStr(nums(6)) & " | avaliação " & Trim$(CStr(campos(11))) & " | aba " & ws.Name & " linha " & r & _
+                                " | data " & Format$(dtR, "dd/mm/yyyy")        ' ADR-107: no fim (o resto do texto nao muda)
     End If
     Err.Clear
     aviso = AvisoGravado(prov, an, Trim$(CStr(campos(13))), r)
@@ -584,11 +641,12 @@ Public Function ExcluirCEQ(ByVal provedor As String, ByVal linha As Long) As Str
     For Each cn In Array(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, CQ_PAG, CQ_ARQ)
         ws.Cells(linha, lo.Range.Column + cn - 1).ClearContents
     Next cn
+    If ColDataCEQ(lo) > 0 Then ws.Cells(linha, lo.Range.Column + ColDataCEQ(lo) - 1).ClearContents    ' ADR-107
     mSeguranca.RestaurarProtecao ws, prot
     Application.EnableEvents = ev
     On Error Resume Next
     nomes = NomesCampos()
-    For k = 5 To 15
+    For k = 5 To 16                                ' ADR-107: 16 = Data
         If Len(v(k)) > 0 Then s = s & IIf(Len(s) > 0, "; ", "") & nomes(k + 1) & " " & v(k)
     Next k
     mAuditoria.RegistrarLog "CEQ_EXCLUIDO", ContextoCEQ(v) & " | valores apagados: " & s & " | pela janela | aba " & _
@@ -607,6 +665,118 @@ falha:
     If ev Then Application.EnableEvents = True
     ExcluirCEQ = "ERRO|0|Não foi possível excluir (detalhe: " & sE & "). Nada foi alterado."
 End Function
+
+' ---------------------------------------------------------------------------
+' ADR-107: digitacao DIRETA nas abas do CEQ por qualquer usuario logado (decisao do usuario, 03/12/2026).
+'   As colunas de digitacao (A..N, Q, R e a Data) ficam destravadas (instalar_adr107); as de formula, travadas.
+'   Tabela em aba protegida nao cresce com a digitacao: como a aba Registros (ADR-087), a ultima linha fica sempre
+'   vazia; quando alguem digita nela, ganha-se outra, com as formulas e as celulas de digitacao destravadas.
+' ---------------------------------------------------------------------------
+' A coluna j (1-based, na tabela) e de digitacao?
+Public Function ColunaDigitavelCEQ(ByVal lo As ListObject, ByVal j As Long) As Boolean
+    If (j >= CQ_PROV And j <= CQ_UNID) Or j = CQ_PAG Or j = CQ_ARQ Then ColunaDigitavelCEQ = True: Exit Function
+    If j > 0 Then ColunaDigitavelCEQ = (j = ColDataCEQ(lo))
+End Function
+
+' A linha (da aba) tem algum valor nas colunas de digitacao?
+Private Function LinhaComDadoCEQ(ByVal lo As ListObject, ByVal linha As Long) As Boolean
+    Dim j As Long
+    For j = 1 To lo.ListColumns.Count
+        If ColunaDigitavelCEQ(lo, j) Then
+            If Len(Txt(lo.Parent.Cells(linha, lo.Range.Column + j - 1).Value)) > 0 Then LinhaComDadoCEQ = True: Exit Function
+        End If
+    Next j
+End Function
+
+' Uma linha nova no fim da tabela do provedor: as formulas da linha de cima (as colunas calculadas ja vem da tabela),
+' a data em dd/mm/aaaa e as colunas de digitacao destravadas. Devolve a linha da aba; 0 = falhou.
+Public Function AcrescentarLinhaCEQ(ByVal lo As ListObject) As Long
+    Dim ws As Worksheet, prot As Boolean, ev As Boolean, lr As ListRow, j As Long, cAcima As Range, c As Range, cd As Long
+    On Error GoTo falha
+    If lo Is Nothing Then Exit Function
+    Set ws = lo.Parent
+    ev = Application.EnableEvents
+    Application.EnableEvents = False
+    prot = mSeguranca.LiberarEscrita(ws)
+    Set lr = lo.ListRows.Add
+    cd = ColDataCEQ(lo)
+    For j = 1 To lo.ListColumns.Count
+        Set c = lr.Range.Cells(1, j)
+        If ColunaDigitavelCEQ(lo, j) Then
+            c.Locked = False
+        Else
+            If lr.Index > 1 And Not c.HasFormula Then
+                Set cAcima = c.Offset(-1, 0)
+                If cAcima.HasFormula Then c.FormulaR1C1 = cAcima.FormulaR1C1
+            End If
+            c.Locked = True
+        End If
+    Next j
+    If cd > 0 Then lr.Range.Cells(1, cd).NumberFormat = "dd/mm/yyyy"
+    AcrescentarLinhaCEQ = lr.Range.Row
+    mSeguranca.RestaurarProtecao ws, prot
+    Application.EnableEvents = ev
+    Exit Function
+falha:
+    On Error Resume Next
+    If Not ws Is Nothing Then mSeguranca.RestaurarProtecao ws, prot
+    If ev Then Application.EnableEvents = True
+    AcrescentarLinhaCEQ = 0
+End Function
+
+' A ultima linha da tabela tem dado? Acrescenta uma vazia (o usuario sempre tem onde digitar). True se acrescentou.
+Public Function GarantirLinhaNovaCEQ(ByVal lo As ListObject) As Boolean
+    On Error GoTo sai
+    If lo Is Nothing Then Exit Function
+    If lo.ListRows.Count = 0 Then GarantirLinhaNovaCEQ = (AcrescentarLinhaCEQ(lo) > 0): Exit Function
+    If LinhaComDadoCEQ(lo, lo.ListRows(lo.ListRows.Count).Range.Row) Then GarantirLinhaNovaCEQ = (AcrescentarLinhaCEQ(lo) > 0)
+sai:
+End Function
+
+' Worksheet_Change das abas do CEQ, antes da trilha (EdicaoDiretaCEQ): a linha digitada sem Provedor recebe o da aba e
+' a data em dd/mm/aaaa; a ultima linha fica vazia.
+Public Sub DigitacaoDiretaCEQ(ByVal alvo As Range)
+    Dim ws As Worksheet, lo As ListObject, zona As Range, rw As Range, prov As String, prot As Boolean, ev As Boolean
+    Dim cProv As Range, cd As Long, vistos As Object, ar As Range
+    On Error GoTo sai
+    Set ws = alvo.Worksheet
+    If ws.Name = mEQA.ABA_CAP Then prov = "CAP" Else prov = "Controllab"
+    Set lo = TabelaCEQ(prov)
+    If lo Is Nothing Then Exit Sub
+    If lo.Parent.Name <> ws.Name Or lo.ListRows.Count = 0 Then Exit Sub
+    Set zona = Intersect(alvo, lo.DataBodyRange)
+    If zona Is Nothing Then Exit Sub
+    If zona.Cells.CountLarge > 20000 Then GarantirLinhaNovaCEQ lo: Exit Sub
+    cd = ColDataCEQ(lo)
+    Set vistos = CreateObject("Scripting.Dictionary")
+    ev = Application.EnableEvents
+    Application.EnableEvents = False
+    prot = mSeguranca.LiberarEscritaRapida(ws)
+    For Each ar In zona.Areas                          ' Rows de varias areas so devolve a primeira (Ctrl+Enter)
+    For Each rw In ar.Rows
+        If Not vistos.Exists(rw.Row) Then
+            vistos.Add rw.Row, True
+            If LinhaComDadoCEQ(lo, rw.Row) Then
+                Set cProv = ws.Cells(rw.Row, lo.Range.Column + CQ_PROV - 1)
+                If Len(Txt(cProv.Value)) = 0 Then cProv.Value = prov
+                If cd > 0 Then
+                    If ws.Cells(rw.Row, lo.Range.Column + cd - 1).NumberFormat <> "dd/mm/yyyy" Then _
+                        ws.Cells(rw.Row, lo.Range.Column + cd - 1).NumberFormat = "dd/mm/yyyy"
+                End If
+            End If
+        End If
+    Next rw
+    Next ar
+    mSeguranca.RestaurarProtecao ws, prot
+    prot = False
+    Application.EnableEvents = ev
+    GarantirLinhaNovaCEQ lo
+    Exit Sub
+sai:
+    On Error Resume Next
+    If prot Then mSeguranca.RestaurarProtecao ws, prot
+    Application.EnableEvents = True
+End Sub
 
 ' ---------------------------------------------------------------------------
 ' ADR-089 (OC-0028/OC-0032): edicao DIRETA nas abas EQA.CAP_Dados / EQA.Controllab_Dados (quem tem a aba liberada).
@@ -668,7 +838,7 @@ Private Function ValorConsolidado(ByVal prov As String, ByVal lo As ListObject, 
          Txt(ws.Cells(c.Row, lo.Range.Column + CQ_ANALITO - 1).Value) & "|" & _
          Txt(ws.Cells(c.Row, lo.Range.Column + CQ_AMOSTRA - 1).Value)
     Set b = ThisWorkbook.Worksheets(mEQA.EQA_BASE)
-    m = Application.Match(ch, b.Range(b.Cells(mEQA.BASE_R0, mEQA.B_CHAVE), b.Cells(mEQA.BASE_RN, mEQA.B_CHAVE)), 0)
+    m = Application.Match(ch, b.Range(b.Cells(mEQA.BASE_R0, mEQA.B_CHAVE), b.Cells(mEQA.UltimaLinhaBase(), mEQA.B_CHAVE)), 0)   ' ADR-107: sem teto
     If IsError(m) Then Exit Function
     ValorConsolidado = TxtCel(b.Cells(mEQA.BASE_R0 + CLng(m) - 1, bc).Value)
 sai:
@@ -689,12 +859,12 @@ Public Sub EdicaoDiretaCEQ(ByVal alvo As Range)
         col = c.Column - lo.Range.Column + 1
         ' ADR-090 (OC-0053): coluna de FORMULA (O Bias, P |Bias| e as de apoio S..X) sobrescrita -- a consolidacao copia o
         ' valor digitado para a EQA_Base e o bias do ET/Sigma o usaria. O Z3 avisa (FORMULA SOBRESCRITA) e fica a trilha.
-        If col > CQ_UNID And col <> CQ_PAG And col <> CQ_ARQ And Not c.HasFormula Then
+        If Not ColunaDigitavelCEQ(lo, col) And Not c.HasFormula Then          ' ADR-107: a Data e de digitacao
             nF = nF + 1
             If nF <= 30 Then detF = detF & IIf(Len(detF) > 0, ", ", "") & c.Address(False, False) & " (" & _
                 TxtCel(lo.HeaderRowRange.Cells(1, col).Value) & ") = " & IIf(Len(TxtCel(c.Value)) = 0, "(vazio)", TxtCel(c.Value))
         End If
-        If (col >= CQ_PROV And col <= CQ_UNID) Or col = CQ_PAG Or col = CQ_ARQ Then
+        If ColunaDigitavelCEQ(lo, col) Then
             a = ValorAntes(c): d = TxtCel(c.Value)
             ' ADR-090 (OC-0054): sem o "antes" da selecao, vale o que esta consolidado na EQA_Base para o registro
             If a = "?" Then a = ValorConsolidado(prov, lo, c, col, a)

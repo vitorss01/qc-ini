@@ -60,7 +60,8 @@ SUITES_DO_LOTE = ['qa_alvos_manual.py', 'qa_lotes_limites.py', 'qa_blocos_lote.p
                   'qa_graficos.py', 'qa_adr090.py',
                   'qa_adr103.py',                          # entrega 49 (ADR-103): Sigma, varios analitos, Painel, bula
                   'qa_adr104.py',                          # entrega 50 (ADR-104): plano x classe, sem especificacao
-                  'qa_adr105.py']                          # entrega 51 (ADR-105): filtro unico Painel = Estatistica
+                  'qa_adr105.py',                          # entrega 51 (ADR-105): filtro unico Painel = Estatistica
+                  'qa_adr107.py']                          # entrega 52 (ADR-107): CEQ digitado, data, sem teto, provedor
 SUITES = ['qa_seguranca.py', 'qa_casos_extremos.py', 'qa_troca_lote.py', 'qa_lotes_auto.py',
           'qa_graficos.py', 'qa_incerteza.py', 'qa_desempenho.py', 'qa_final.py',
           'qa_etl_recebimento.py', 'qa_etl.py',          # ADR-066: QA-ETL-001, gate obrigatorio da camada de dados
@@ -92,7 +93,8 @@ SUITES = ['qa_seguranca.py', 'qa_casos_extremos.py', 'qa_troca_lote.py', 'qa_lot
           'qa_adr097.py',                                # ADR-097: carimbo da linha apagada, DETALHE, A01, filtros, ano
           'qa_adr099.py', 'qa_fluxo_manual.py', 'qa_liberacao_run.py', 'qa_fluxo_ceq.py',   # entregas 46/47
           'qa_alvos_manual.py',                          # ADR-102: alvos por periodo + referencia da bula/Unity
-          'qa_adr103.py']                                # ADR-103: entrega 49 (Sigma, varios analitos, Painel, bula)
+          'qa_adr103.py',                                # ADR-103: entrega 49 (Sigma, varios analitos, Painel, bula)
+          'qa_adr107.py']                                # ADR-107: entrega 52 (CEQ digitado, data, sem teto, provedor)
 SUITES = SUITES[:1] + SUITES_DO_LOTE + [x for x in SUITES[1:] if x not in SUITES_DO_LOTE]
 # --direcionada (15/11/2026): o gate minimo de toda entrega -- seguranca/protecao, ATUALIZAR completo (qa_final),
 # camada de dados e equivalencia VBA x PQ (qa_etl, qa_sync), inativacoes reais preservadas (qa_migracao_adr070)
@@ -184,6 +186,7 @@ def entregar(produto, modo, testar, pasta, origem=None):
               ('adr103', ['instalar_adr103.py', produto, alvo]),         # ADR-103: varios analitos, Painel, bula N114
               ('adr104', ['instalar_adr104.py', produto, alvo]),         # ADR-104: plano x classe, sem especificacao
               ('adr105', ['instalar_adr105.py', produto, alvo]),         # ADR-105: filtro unico Painel = Estatistica
+              ('adr107', ['instalar_adr107.py', produto, alvo]),         # ADR-107: CEQ digitado, data, sem teto, provedor
               ('blindagem', ['blindar_entrega.py', alvo])]
     for nome, args in passos:
         ok, fim = rodar(os.path.join(trab, f'{nome}.log'), AQUI, *args)

@@ -3,6 +3,8 @@
 '   (mLotes.FiltroPelaEstatistica) e a celula volta a ser formula. Nenhum calculo le estas celulas.
 '   ADR-089 (OC-0032): R4 (eqProvedor, o provedor do CEQ de TODOS os analitos) trocado -> PROVEDOR_ALTERADO no
 '   Audit_Log com o antes (guardado quando a celula e selecionada) e o depois.
+'   ADR-107 (03/12/2026): o provedor do CEQ passou a ser POR ANALITO, escolhido no Painel M4 (coluna AR da aba de
+'   especificacoes), como na Bioquimica. O R4 (eqProvedor) continua para o resumo das rodadas (K5) e o BI.
 Option Explicit
 
 Private mProvAntes As String
@@ -11,7 +13,7 @@ Private Const FILTROS As String = "B3,D3,B4,B5,D5"
 Private Sub Worksheet_Change(ByVal Target As Range)
     If Not Intersect(Target, Me.Range("R4")) Is Nothing Then
         On Error Resume Next
-        mCEQForm.ProvedorEQAlterado mProvAntes, CStr(Me.Range("R4").Value), "Estatística R4 (vale para todos os analitos)"
+        mCEQForm.ProvedorEQAlterado mProvAntes, CStr(Me.Range("R4").Value), "Estatística R4 (resumo das rodadas e BI; o viés de cada analito vem do Painel M4)"
         mProvAntes = CStr(Me.Range("R4").Value)
         On Error GoTo 0
     End If

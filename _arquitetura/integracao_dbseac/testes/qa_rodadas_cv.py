@@ -449,15 +449,17 @@ def ultima_linha(e):
 
 
 def provedores_linha(q, bio):
-    """Provedor que a formula de cada linha passa ao mCEQ: Bio = Analitos!AR do analito; Hema = eqProvedor."""
-    if not bio:
+    """Provedor que a formula de cada linha passa ao mCEQ: Bio = Analitos!AR do analito; Hema = eqProvedor (antes do
+    ADR-107) ou, com a coluna AR "Provedor EQA" instalada (ADR-107), a AR do analito, como na Bio."""
+    if not bio and str(q.espec().Range('AR3').Value or '').strip() != 'Provedor EQA':
         p = q.wb.Names('eqProvedor').RefersToRange.Value
         return lambda an: p
     a = q.espec()
     mapa = {}
     for nome, pv in zip(a.Range('A4:A43').Value, a.Range('AR4:AR43').Value):
         if nome[0]:
-            mapa[str(nome[0]).strip().upper()] = pv[0] if pv[0] not in (None,) else ''
+            # ADR-107 (revisao 04/12): AR vazia = CAP, como a formula da linha (Hema) -- na Bio a AR vazia segue vazia
+            mapa[str(nome[0]).strip().upper()] = pv[0] if pv[0] not in (None, '') else ('' if bio else 'CAP')
     return lambda an: mapa.get(str(an).strip().upper(), 'CAP')
 
 
@@ -536,7 +538,12 @@ def motor_neutro(f):
     """ADR-074: a aba do motor mudou de nome (Analitos -> Especificações) e o Excel reescreveu as referencias.
     Renomear a aba nao e mudar a formula: as duas viram o mesmo token antes de comparar."""
     import re
-    return re.sub(r"'?(?:Analitos|Especificações)'?!", 'MOTOR!', str(f))
+    s = re.sub(r"'?(?:Analitos|Especificações)'?!", 'MOTOR!', str(f))
+    # ADR-107 (Hema): o eqProvedor global virou o provedor da linha (coluna AR, migrado com o mesmo valor). A formula
+    # e a mesma conta com o provedor vindo de outro lugar: os VALORES continuam comparados celula a celula.
+    x = r'INDEX\(MOTOR!R4C44:R43C44,MATCH\(RC1,MOTOR!R4C1:R43C1,0\)\)'
+    s = re.sub(r'IF\(IFERROR\(' + x + r',""\)="","CAP",' + x + r'\)', 'eqProvedor', s)   # AR vazia = CAP
+    return re.sub(r'IFERROR\(' + x + r',"CAP"\)', 'eqProvedor', s)
 
 
 def r00_foto(q, e, ult, foto_antes, orc, prov_de, motivo_sem=None):
@@ -1101,8 +1108,14 @@ def r08_aba(q, e, ult, orc, bio, prov_de):
         definir(q, e, 'P4', 'ACUMULADAS')
         g_pv = [v[ci('G')] for r, v in linhas_tabela(e, ult) if v[0] not in (None, '', 0)]
         k5_prov = str(e.Range('K5').Text)
-        prov_ok = all(g == SEM_EP for g in g_pv) and 'provedor nao definido' in k5_prov
         definir(q, e, 'R4', r4v)
+        if str(q.espec().Range('AR3').Value or '').strip() == 'Provedor EQA':
+            # ADR-107: o viés de cada analito usa o provedor da linha (AR); o R4 vazio so tira o resumo (K5), como na Bio
+            g_com = [v[ci('G')] for r, v in linhas_tabela(e, ult) if v[0] not in (None, '', 0)]
+            prov_ok = ('provedor nao definido' in k5_prov and len(g_pv) == len(g_com)
+                       and all(igual_valor(a, b) for a, b in zip(g_pv, g_com)))
+        else:
+            prov_ok = all(g == SEM_EP for g in g_pv) and 'provedor nao definido' in k5_prov
     definir(q, e, 'P4', p40)
     q.ex.xl.EnableEvents = False
     try:

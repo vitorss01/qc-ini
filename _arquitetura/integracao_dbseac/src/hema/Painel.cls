@@ -3,6 +3,8 @@
 '   H3 ........ lote EM ANALISE (lista de lotes cadastrados)
 '   G3 / G4 ... periodo De/Ate (as datas que o Calc realmente filtra)
 '   K3 / K4 ... Ano / Periodo: atalho que PREENCHE G3/G4
+'   M4 ........ ADR-107: provedor do controle externo DESTE analito (CAP/Controllab), como na Bioquimica: grava na
+'               coluna AR da aba de especificacoes e volta a ser formula (a Estatistica R, S, T, AC, AD le a coluna AR)
 Option Explicit
 
 Private Sub Worksheet_Change(ByVal Target As Range)
@@ -26,6 +28,16 @@ Private Sub Worksheet_Change(ByVal Target As Range)
     End If
     If Not Intersect(Target, Me.Range("B3")) Is Nothing Then
         mEstatistica.PainelMudou
+    End If
+    If Not Intersect(Target, Me.Range("M4")) Is Nothing Then
+        ' ADR-107: como no Painel da Bioquimica, mas so grava CAP ou Controllab (Delete na M4 gravava provedor vazio na AR
+        ' e o vies do analito ficava sem provedor; revisao de 04/12). Outro valor: a M4 volta a mostrar o provedor gravado.
+        Dim provM4 As String
+        provM4 = Trim$(CStr(Me.Range("M4").Value))
+        Application.EnableEvents = False
+        If provM4 = "CAP" Or provM4 = "Controllab" Then mEstatistica.GravarProvedorAnalito Me.Range("C3").Value, provM4
+        Me.Range("M4").Formula = mEstatistica.FormulaProvedorPainel()
+        Application.EnableEvents = True
     End If
     If Not Intersect(Target, Me.Range("G3,G4")) Is Nothing Then
         ' ADR-090 (OC-0040): De/Ate digitados -> K4 "Personalizado" e K3 = o ano das datas

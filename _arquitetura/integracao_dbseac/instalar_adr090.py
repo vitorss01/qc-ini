@@ -39,6 +39,7 @@ import ceq_form_spec  # noqa: E402
 import camada_dados as cd  # noqa: E402
 import painel as painel_def  # noqa: E402
 from instalar_seguranca_usuarios import foto_protecao, devolver_protecao  # noqa: E402
+import instalar_adr107  # noqa: E402  (ADR-107: Z3 sem o teto de linhas)
 
 MUDANCAS = []
 A39_ANTIGO = '"⚠ "&engCortadas&" corrida(s) antigas do período fora do gráfico (máx. 180). "'
@@ -211,7 +212,8 @@ def saidas(wb):
 def abas_ceq(wb):
     for aba in ABAS_CEQ:
         ws = wb.Worksheets(aba)
-        z3 = str(ws.Range('Z3').Formula)
+        # ADR-107: o Z3 sem as faixas de 5.000 linhas volta a forma deste instalador so para a conferencia
+        z3 = instalar_adr107.desfazer_faixas(ws.Range('Z3').Formula, aba)
         if not norm(z3).startswith(norm(PREFIXO_Z3)):
             if not norm(z3).startswith(norm('=IF(N($Z$4)>N(EQA_Base!$AA$1),')):
                 raise SystemExit(f'{aba}!Z3 inesperada (falta o ADR-089): {z3[:160]!r} -- nada foi salvo')

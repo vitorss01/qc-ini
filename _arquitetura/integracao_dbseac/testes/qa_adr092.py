@@ -25,6 +25,7 @@ import collections
 import datetime as dt
 import json
 import os
+import time
 import re
 import sys
 import traceback
@@ -86,7 +87,7 @@ def executar(produto, caminho, saida):
             if any(txt(c) for c in r[:6]):
                 lin = lo_cap.DataBodyRange.Rows(i).Row
                 break
-        campos = ['CAP', 'QA-092', '2026', 'x', 'y', '1', '', '', '', '', '', 'A', '', '', '', 'qa_092.pdf']
+        campos = ['CAP', 'QA-092', '2026', 'x', 'y', '1', '', '', '', '', '', 'A', '', '', '', 'qa_092.pdf', time.strftime('%d/%m/%Y')]   # ADR-107
         a0 = aud0()
         rc = str(xrun('mCEQForm.CorrigirCEQ', lin or 5, campos))
         rx = str(xrun('mCEQForm.ExcluirCEQ', 'CAP', lin or 5))

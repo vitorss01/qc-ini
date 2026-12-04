@@ -127,8 +127,9 @@ def bias_pct(res, alvo):
 
 def campos(prov, rod, ano, nome, am, res, alvo, aval='Acceptable'):
     """Os 16 textos da janela (frmCEQ.Campos): Provedor, Rodada, Ano, Analito, Amostra, Resultado, Alvo, SD, SDI,
-    LimInf, LimSup, Avaliacao, NLabs, Unidade, Pagina, Arquivo."""
-    return [prov, rod, str(ano), nome, am, str(res), str(alvo), '', '', '', '', aval, '', '', '', ARQ]
+    LimInf, LimSup, Avaliacao, NLabs, Unidade, Pagina, Arquivo e (ADR-107) a Data do resultado, obrigatoria."""
+    return [prov, rod, str(ano), nome, am, str(res), str(alvo), '', '', '', '', aval, '', '', '', ARQ,
+            time.strftime('%d/%m/%Y')]
 
 
 def linha_base(prov, ano, rod, nome, canon, am, res, alvo, aval, status):

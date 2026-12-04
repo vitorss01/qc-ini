@@ -237,7 +237,7 @@ def executar(produto, caminho, saida):
 
         # ------------------------------------------------------------ O33 sem sessao
         campos0 = ['CAP', 'QA-090 2026', '2026', 'QA090 analito', 'QA90-01', '10', '', '', '', '', '', 'Acceptable', '',
-                   '', '', 'qa_090.pdf']
+                   '', '', 'qa_090.pdf', time.strftime('%d/%m/%Y')]                   # ADR-107: Data
         lo_cap = None
         for ws in q.wb.Worksheets:
             for t in ws.ListObjects:

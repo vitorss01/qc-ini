@@ -13,6 +13,7 @@ Option Explicit
 '  ADR-089: "Corrigir selecionado" carrega o registro escolhido na lista nos campos (o botao Salvar vira "Salvar
 '  correcao"); "Excluir selecionado" pede confirmacao (padrao Nao). Antes de gravar, o analito fora do mapa do
 '  provedor ou a unidade diferente da ja registrada para o canonico pedem confirmacao (padrao Nao).
+'  ADR-107: Data do resultado (obrigatoria, dd/mm/aaaa) ao lado do Ano; "Salvar e proximo" a mantem (mesma rodada).
 ' ============================================================================
 Private mCarregando As Boolean
 ' ADR-089: linha da aba em correcao (0 = registro novo)
@@ -96,6 +97,7 @@ Private Sub btnCorrigir_Click()
     txtResultado.Value = v(5): txtAlvo.Value = v(6): txtSD.Value = v(7): txtSDI.Value = v(8)
     txtLimInf.Value = v(9): txtLimSup.Value = v(10): cboAvaliacao.Text = v(11): txtNLabs.Value = v(12)
     txtUnidade.Value = v(13): txtPagina.Value = v(14): txtArquivo.Value = v(15)
+    txtData.Value = v(16)                        ' ADR-107
     mCarregando = False
     mAnoAuto = False: mUnidAuto = False
     mLinhaCorr = ln
@@ -237,7 +239,8 @@ Private Function Campos() As Variant
     Campos = Array(CStr(cboProvedor.Value), CStr(cboRodada.Text), CStr(txtAno.Value), CStr(cboAnalito.Text), _
                    CStr(txtAmostra.Value), CStr(txtResultado.Value), CStr(txtAlvo.Value), CStr(txtSD.Value), _
                    CStr(txtSDI.Value), CStr(txtLimInf.Value), CStr(txtLimSup.Value), CStr(cboAvaliacao.Text), _
-                   CStr(txtNLabs.Value), CStr(txtUnidade.Value), CStr(txtPagina.Value), CStr(txtArquivo.Value))
+                   CStr(txtNLabs.Value), CStr(txtUnidade.Value), CStr(txtPagina.Value), CStr(txtArquivo.Value), _
+                   CStr(txtData.Value))                                         ' ADR-107: 16 = Data
 End Function
 
 ' O controle de cada campo (na ordem de Campos) -- para marcar o que precisa de correcao.
@@ -245,8 +248,8 @@ Private Function ControleDoCampo(ByVal k As Long) As Object
     Dim nomes As Variant
     nomes = Array("", "cboProvedor", "cboRodada", "txtAno", "cboAnalito", "txtAmostra", "txtResultado", "txtAlvo", _
                   "txtSD", "txtSDI", "txtLimInf", "txtLimSup", "cboAvaliacao", "txtNLabs", "txtUnidade", "txtPagina", _
-                  "txtArquivo")
-    If k >= 1 And k <= 16 Then Set ControleDoCampo = Me.Controls(nomes(k))
+                  "txtArquivo", "txtData")
+    If k >= 1 And k <= 17 Then Set ControleDoCampo = Me.Controls(nomes(k))
 End Function
 
 Private Sub LimparMarcas()

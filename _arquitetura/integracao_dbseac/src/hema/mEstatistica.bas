@@ -3839,9 +3839,19 @@ End Sub
 ' Grava o provedor de EQA (CAP/Controllab) escolhido no Painel para UM
 ' analito especifico, na aba Analitos (coluna AR). Fonte unica: a Estatistica
 ' LE essa coluna por formula (INDEX/MATCH), nunca guarda copia propria.
+' ADR-107 (revisao 04/12): provedor do analito no Painel M4. AR vazia (analito incluido depois da instalacao) = CAP,
+' a mesma regra das formulas da Estatistica (instalar_adr107.expr_prov), para a M4 nunca mostrar 0.
+Public Function FormulaProvedorPainel() As String
+    Dim r As String
+    r = "INDEX('" & mLotes.AbaEspec() & "'!$AR$4:$AR$43,MATCH($C$3,'" & mLotes.AbaEspec() & "'!$A$4:$A$43,0))"
+    FormulaProvedorPainel = "=IF(IFERROR(" & r & ","""")="""",""CAP""," & r & ")"
+End Function
+
 Public Sub GravarProvedorAnalito(ByVal nomeAnalito As String, ByVal provedor As String)
     Dim wa As Worksheet, i As Long, antes As String
     If Trim$(nomeAnalito) = "" Then Exit Sub
+    ' ADR-107 (revisao 04/12): so CAP ou Controllab; vazio deixaria o vies do analito sem provedor
+    If Trim$(provedor) <> "CAP" And Trim$(provedor) <> "Controllab" Then Exit Sub
     Set wa = ThisWorkbook.Sheets(mLotes.AbaEspec())
     For i = 4 To 43
         If UCase$(Trim$(CStr(wa.Cells(i, 1).Value))) = UCase$(Trim$(nomeAnalito)) Then

@@ -84,7 +84,6 @@ Option Explicit
 
 Private Const EQ_ABA As String = "EQA_Base"
 Private Const EQ_R0 As Long = 2
-Private Const EQ_RN As Long = 5001
 Private Const EQ_C_PROVEDOR As Long = 1
 Private Const EQ_C_ANO As Long = 2
 Private Const EQ_C_RODADA As Long = 3
@@ -241,7 +240,9 @@ Private Sub GarantirEQ()
     If Not ws Is Nothing Then
         ' Da coluna 1 ate a ultima: assim d(i, EQ_C_XLAB) e literalmente a coluna
         ' EQ_C_XLAB. Ler a partir do analito (coluna 5) deslocaria todo indice em 4.
-        d = ws.Range(ws.Cells(EQ_R0, 1), ws.Cells(EQ_RN, EQ_NCOL)).Value
+        ' ADR-107: sem teto de linhas -- le ate a ultima linha consolidada (antes: ate EQ_RN = 5001)
+        ' (UltimaLinhaBase >= EQ_R0: a leitura e sempre uma matriz de EQ_NCOL colunas)
+        d = ws.Range(ws.Cells(EQ_R0, 1), ws.Cells(mEQA.UltimaLinhaBase(), EQ_NCOL)).Value
         Set grupos = CreateObject("Scripting.Dictionary")
         For i = 1 To UBound(d, 1)
             an = UCase$(Trim$(TxtEQ(d(i, EQ_C_ANALITO))))
