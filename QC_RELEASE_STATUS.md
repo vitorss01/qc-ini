@@ -3,7 +3,7 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
-> **04/12/2026:** a entrega 51 está em produção nos dois produtos (ver a seção dela). A 52 (ADR-107) está **em produção nos dois desde 04/12** (Bio `b8f4d60a…` às 08:53; Hema `dbba008d…` às 13:18; código `70f698b`). Falta: Tester VALIDAR da 51 e da 52, relatório da versão, ATUALIZAR DADOS e senhas/repositório privado.
+> **04/12/2026:** a entrega 53 (T52-1, sobre a 51 e a 52) está **em produção nos dois desde 04/12** (Bio `9c0f1548…`, Hema `12c1b068…`; código `e6cab29`). Relatório de release: `_arquitetura/agentes/relatorios/2026-12-04_RELEASE_entregas51_53.md`, **RC APROVADO PARA ENTREGA com ressalvas**. ATUALIZAR DADOS feito às 20:30 (Bio `a72a6143…`, Hema `c117cfe1…`). Falta: o ADM preencher o mapa do Controllab (T52-2); senhas das abas e repositório privado (usuário, na conclusão).
 
 ## Release: entrega 50 (ADR-104) — em produção nos dois produtos desde 03/12/2026, RC aprovado com ressalvas
 
@@ -61,8 +61,8 @@ Produto no commit `d01bc76`. Validação independente: `2026-12-03_TESTER_entreg
 **Gate (03/12 à noite → 04/12, cópia limpa de `618651b`, `--direcionada` + 12 `--com`, MODO_FONTE=SEAC):** 30/30 suítes OK
 por produto, 0 FAIL (qa_fluxo_ceq com 1 ALERTA, como antes). Produção trocada e sha conferido:
 Bio `74952adfca14edb3…` (36.807.539 bytes, backup `_backup_pre_integracao_2026-12-03_2218`),
-Hema `b5f1ca69a5144d3c…` (41.055.891 bytes, backup `_backup_pre_integracao_2026-12-04_0050`). Falta: Tester VALIDAR e
-relatório de release da 51; ATUALIZAR DADOS na produção (a cópia tinha dados até 25/11) pelo laboratório ou por
+Hema `b5f1ca69a5144d3c…` (41.055.891 bytes, backup `_backup_pre_integracao_2026-12-04_0050`). Tester VALIDAR (04/12): VALIDADA nos dois; relatório: `2026-12-04_RELEASE_entregas51_53.md`. Faltava
+(então) ATUALIZAR DADOS na produção (a cópia tinha dados até 25/11) pelo laboratório ou por
 `aplicar_atualizar.py`.
 
 Inclui o filtro único Painel = Estatística, as datas obrigatórias para gravar alvos e os segundos nas data-hora. Requisitos:
@@ -83,6 +83,31 @@ diferença é a hora de apuração no texto de A103 do Painel da Hema. Cobre o B
 **Achado na produção 50 (F02, P2, só apresentação):** a coluna DATA de `tblCQ_Final` e `tblDB_Recebimento` guarda m/d/yyyy
 para linha nova; as linhas novas do ATUALIZAR podem mostrar mês/dia (DATA_HORA certa). Já tinha acontecido em 11/11. A 51
 corrige no instalador 094 (`linha_nova`) e no `mEtlSync.Publicar`.
+
+### Entrega 53 (T52-1), EM PRODUÇÃO nos dois desde 04/12/2026
+
+**Defeito (Tester 04/12, P2):** o `ListRows.Add` da digitação direta e da janela deslocava as faixas acumuladas R2C:RC das
+colunas de apoio S..X do CEQ; a rodada nova ficava sem `ordem_rodada` e sumia do Resumo, e a numeração de desvios podia
+pular. Viés, ET, Sigma e incerteza não usam essas colunas. Correção: `mCEQForm.RepararFormulasCEQ` depois de cada linha
+nova; reparo no `instalar_adr107.py` (15 fórmulas por produto na produção 52: 5 CAP + 10 Controllab); caso D08 no
+qa_adr107. Nenhuma fórmula estatística mudou.
+
+**Em cópia da produção 52 (antes do gate):** qa_adr107 Hema 10/0, Bio 9/0; qa_fluxo_ceq 13/0, qa_rodadas_cv 12/0 e
+qa_adr089 10/0 nos dois. Reinstalar o 107 dá 0 mudança.
+
+**Gate 53 (04/12, cópia limpa por `git archive` de `e6cab29`, `--modo SEAC --direcionada` + 15 `--com`):** 37 instaladores
+OK e blindagem TRAVADO (42 abas, só Login) nos dois; 32/32 suítes por produto, 0 FAIL (qa_fluxo_ceq com 1 ALERTA,
+OC-0069). Produção trocada e sha conferido às 20:25: Bio `9c0f1548f2393ab4…` (36.849.937 bytes, backup
+`_backup_pre_integracao_2026-12-04_1728`), Hema `12c1b068caf64d64…` (41.115.782 bytes, backup
+`_backup_pre_integracao_2026-12-04_2025`). Registro no `MANIFESTO_PRODUCAO.md`.
+
+**Tester VALIDAR (04/12, sobre a produção 52):** 51 VALIDADA nos dois; 52 VALIDADA COM RESSALVAS (T52-1, corrigido na 53;
+T52-2, configuração). Regressão: Bio 135/1 (BK-38), Hema 137/0. A 53 não teve Tester independente (só suítes, D08 e gate).
+
+**Pendências (nenhum P0/P1):** T52-2 (P2, configuração): o ADM preenche os nomes do Controllab no mapa W:Y da `EQA_Base`
+antes de usar esse provedor (GUIA §5; aviso = BK-46). BK-38 (V02 da Bio, visual). BK-37 (BI, critério estatístico,
+aguarda autorização). ATUALIZAR DADOS na produção feito em 04/12 às 20:28–20:30 por `aplicar_atualizar.py` (Bio +1.113 ATIVO, sha `a72a6143…`; Hema +961 ATIVO, sha `c117cfe1…`; blindagem TRAVADO; ver MANIFESTO). Senhas/repositório privado: usuário, na conclusão.
+Aprovação do RT e da qualidade: etapa humana.
 
 ### Entrega 52 (ADR-107), EM PRODUÇÃO nos dois desde 04/12/2026: CEQ digitado pelo técnico, data, CAP x Controllab pelo Painel
 
@@ -124,13 +149,10 @@ Nada disso entra na 51.
 
 ### Próxima ação objetiva
 
-**Testar a 51 em cópia, nos dois produtos**, e só depois o gate e o Tester. Para os T50-*, além de E06 e I02:
-1. reinstalar com a opção salva e o Painel nesse analito (Hema: cadeia inteira; Bio: no mínimo o 078);
-2. abrir um arquivo já salvo com a opção e voltar a fonte; CLIA → FAB → CLIA; CLIA → VB (Hema); trocar de analito no meio;
-3. editar a biblioteca anual e, na Bio, a coluna AR: valores, tempo e Ctrl+Z;
-4. qa_desempenho da Bio com o PC livre (a margem da 50 até o teto de 300 ms é pequena).
-
-Em paralelo, sem bloquear: conferir no Sync_Log o 1º ATUALIZAR da produção com a 50.
+1. ~~ATUALIZAR DADOS na produção~~ feito em 04/12 às 20:28–20:30 por `aplicar_atualizar.py` (Bio +1.113 ATIVO, sha `a72a6143…`; Hema +961 ATIVO, sha `c117cfe1…`; blindagem TRAVADO; ver MANIFESTO). Antes era: ATUALIZAR DADOS na produção com a 53 (pelo laboratório ou por `aplicar_atualizar.py`, com backup e sha) e conferir
+   o Sync_Log e o QA_INTEGRACAO.
+2. **ADM:** preencher os nomes do Controllab no mapa W:Y da `EQA_Base` antes de usar esse provedor (T52-2).
+3. **Usuário, na conclusão:** senhas das abas e repositório privado (OC-0067/BK-05).
 
 ## Histórico: entrega 49 — em produção de 27/11 a 03/12/2026 (substituída pela 50)
 
