@@ -557,6 +557,7 @@ Private Function GravarCEQ(ByVal campos As Variant, ByVal linhaAlvo As Long) As 
     Else
         If livre = 0 Then
             lo.ListRows.Add
+            RepararFormulasCEQ lo
             livre = lo.ListRows.Count
         End If
         r = lo.DataBodyRange.Row + livre - 1
@@ -713,6 +714,7 @@ Public Function AcrescentarLinhaCEQ(ByVal lo As ListObject) As Long
         End If
     Next j
     If cd > 0 Then lr.Range.Cells(1, cd).NumberFormat = "dd/mm/yyyy"
+    RepararFormulasCEQ lo
     AcrescentarLinhaCEQ = lr.Range.Row
     mSeguranca.RestaurarProtecao ws, prot
     Application.EnableEvents = ev
@@ -723,6 +725,41 @@ falha:
     If ev Then Application.EnableEvents = True
     AcrescentarLinhaCEQ = 0
 End Function
+
+' ADR-107 (T52-1): o ListRows.Add faz o Excel estender as faixas acumuladas das colunas calculadas (COUNTIF($B$2:$B5)
+' vira $B$2:$B6, R2C2:RC2 -> R2C2:R[1]C2) e a rodada nova sumia do Resumo do CEQ. Volta cada faixa deslocada para a
+' propria linha. So mexe nas celulas com formula deslocada; o calculo de cada coluna nao muda.
+Public Sub RepararFormulasCEQ(ByVal lo As ListObject)
+    Dim re As Object, j As Long, rg As Range, v As Variant, i As Long, f As String, g As String
+    On Error GoTo sai
+    If lo Is Nothing Then Exit Sub
+    If lo.DataBodyRange Is Nothing Then Exit Sub
+    Set re = CreateObject("VBScript.RegExp")
+    re.Global = True
+    re.Pattern = "(^|[^0-9\]])R2C([0-9]+):R\[-?[0-9]+\]C\2(?![0-9])"
+    For j = 1 To lo.ListColumns.Count
+        If Not ColunaDigitavelCEQ(lo, j) Then
+            Set rg = lo.ListColumns(j).DataBodyRange
+            v = rg.FormulaR1C1
+            If IsArray(v) Then
+                For i = LBound(v, 1) To UBound(v, 1)
+                    f = CStr(v(i, LBound(v, 2)))
+                    If Left$(f, 1) = "=" Then
+                        g = re.Replace(f, "$1R2C$2:RC$2")
+                        If g <> f Then rg.Cells(i - LBound(v, 1) + 1, 1).FormulaR1C1 = g
+                    End If
+                Next i
+            Else
+                f = CStr(v)
+                If Left$(f, 1) = "=" Then
+                    g = re.Replace(f, "$1R2C$2:RC$2")
+                    If g <> f Then rg.Cells(1, 1).FormulaR1C1 = g
+                End If
+            End If
+        End If
+    Next j
+sai:
+End Sub
 
 ' A ultima linha da tabela tem dado? Acrescenta uma vazia (o usuario sempre tem onde digitar). True se acrescentou.
 Public Function GarantirLinhaNovaCEQ(ByVal lo As ListObject) As Boolean

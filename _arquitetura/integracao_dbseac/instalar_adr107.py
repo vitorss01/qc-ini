@@ -161,6 +161,50 @@ def acrescentar_linha(lo, cd):
     return lr.Range.Row
 
 
+# ADR-107 (T52-1, Tester 04/12): o ListRows.Add estende as faixas acumuladas das colunas calculadas (R2C2:RC2 vira
+# R2C2:R[1]C2) e a rodada nova sumia do Resumo do CEQ. O mesmo padrao do mCEQForm.RepararFormulasCEQ.
+FAIXA_DESLOCADA = re.compile(r'(^|[^0-9\]])R2C([0-9]+):R\[-?[0-9]+\]C\2(?![0-9])')
+
+
+def formula_canonica(f):
+    return FAIXA_DESLOCADA.sub(r'\1R2C\2:RC\2', f)
+
+
+def formulas_coluna(rg):
+    v = rg.FormulaR1C1
+    return [str(v)] if isinstance(v, str) else [str(x[0]) for x in v]
+
+
+def reparar_formulas(lo, cd):
+    """Volta as faixas deslocadas das colunas calculadas. Devolve quantas celulas mudaram."""
+    n = 0
+    if lo.DataBodyRange is None:
+        return 0
+    for j in range(1, lo.ListColumns.Count + 1):
+        if j in COLS_DIGITACAO or j == cd:
+            continue
+        rg = lo.ListColumns(j).DataBodyRange
+        for i, f in enumerate(formulas_coluna(rg), start=1):
+            if f.startswith('='):
+                g = formula_canonica(f)
+                if g != f:
+                    rg.Cells(i, 1).FormulaR1C1 = g
+                    n += 1
+    return n
+
+
+def formulas_distintas(lo, cd):
+    """{coluna: formulas R1C1 distintas} das colunas calculadas com mais de uma (cada coluna deve ter uma so)."""
+    ruins = {}
+    for j in range(1, lo.ListColumns.Count + 1):
+        if j in COLS_DIGITACAO or j == cd:
+            continue
+        fs = {f for f in formulas_coluna(lo.ListColumns(j).DataBodyRange) if f.startswith('=')}
+        if len(fs) > 1:
+            ruins[j] = sorted(fs)
+    return ruins
+
+
 def abas_ceq(wb):
     sep = wb.Application.International[5 - 1]         # xlListSeparator (a CF e lida na lingua da interface)
     for aba, (prov, nome) in ABAS_CEQ.items():
@@ -239,6 +283,9 @@ def abas_ceq(wb):
         if lo.ListRows.Count == 0 or linha_com_dado(lo, lo.DataBodyRange.Row + lo.ListRows.Count - 1, cd):
             r = acrescentar_linha(lo, cd)
             MUDANCAS.append(f'{aba}: linha vazia no fim (linha {r})')
+        n_rep = reparar_formulas(lo, cd)
+        if n_rep:
+            MUDANCAS.append(f'{aba}: {n_rep} fórmula(s) com faixa deslocada (T52-1)')
         # Z3 sem as faixas de 5.000 linhas
         z3 = str(ws.Range('Z3').Formula)
         z3n = aplicar_faixas(z3, aba)
@@ -444,6 +491,10 @@ def fumaca(ex, wb, hema, antes):
             ruins.append(ult)
         if ruins:
             raise SystemExit(f'fumaca: {aba} realce da linha sem data errado nas linhas {ruins} -- nada foi salvo')
+        dist = formulas_distintas(lo, cd)
+        if dist:
+            raise SystemExit(f'fumaca: {aba} coluna(s) calculada(s) com mais de uma formula: '
+                             f'{ {col(j): v[:3] for j, v in dist.items()} } -- nada foi salvo')
         trav = {j: bool(ws.Cells(ult, j).Locked) for j in range(1, lo.ListColumns.Count + 1)}
         erradas = [col(j) for j, t in trav.items() if t == (j in COLS_DIGITACAO or j == cd)]
         if erradas:

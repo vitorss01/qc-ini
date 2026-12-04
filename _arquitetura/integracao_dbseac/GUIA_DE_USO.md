@@ -275,8 +275,9 @@ A regra do laboratório: Média e DP **próprios**, calculados pelo CIQ. A bula/
 - Painel com o Lote vazio (TODOS): a Estatística mostra só o lote em uso.
 - **Até em âmbar:** a data esconde os últimos resultados do lote em análise. Escolha "Tudo (sem filtro)" em Período.
 
-**Bias do CEQ.** O programa é escolhido em R4 na Hematologia e por analito em Especificações!AR na Bioquímica. CAP e
-Controllab nunca se misturam. As opções:
+**Bias do CEQ.** O programa (CAP ou Controllab) é escolhido **por analito**, nos dois produtos, na célula M4 do Painel
+("Controle externo (EQA)"); a escolha fica na coluna AR das especificações (ADR-107). CAP e Controllab nunca se
+misturam. As opções:
 
 | Ano | Rodada | Bias |
 |---|---|---|
@@ -284,7 +285,13 @@ Controllab nunca se misturam. As opções:
 | um ano (ex. 2025) | TODAS | as rodadas daquele ano juntas (sem dado no ano = SEM EP) |
 | TODOS | TODAS | as rodadas de todos os anos juntas |
 
-A célula K5 diz o que entrou: rodadas e linhas. Na Hematologia, o R4 vale para **todos os analitos** ao mesmo tempo.
+A célula K5 diz o que entrou: rodadas e linhas. O R4 da Estatística escolhe só o programa do resumo das rodadas (K5) e
+do BI; o viés de cada analito segue a M4 do Painel.
+
+**Antes de usar o Controllab:** o ADM cadastra o nome de cada analito do Controllab no mapa de analitos da aba EQA_Base
+(colunas W:Y: provedor, nome no relatório do provedor, nome no QC_INI). Sem esse nome, o resultado do Controllab entra
+na EQA_Base mas **não entra no viés**, e o analito com Controllab na M4 mostra "SEM EP". Em 04/12/2026 o mapa só tinha
+nomes do CAP.
 
 **Registrar o CEQ (janela).** No resumo do CAP ou do Controllab, clique em **Registrar resultado do CEQ** (é preciso
 estar com o login feito). Preencha na ordem do relatório: rodada → analito e amostra → seu resultado, **valor-alvo**, SD
@@ -295,10 +302,16 @@ consolida a EQA_Base (15 a 25 s).
 
 **Corrigir ou excluir um CEQ.** Selecione o registro em "Registros desta rodada" e clique em **Corrigir selecionado**
 (o registro volta aos campos; "Salvar correção" grava na mesma linha) ou **Excluir selecionado** (pede confirmação). As
-duas ações ficam no Audit_Log e consolidam a EQA_Base sozinhas. As abas EQA.CAP_Dados e EQA.Controllab_Dados são
-protegidas: não digite nelas.
+duas ações ficam no Audit_Log e consolidam a EQA_Base sozinhas.
 
-**Edição direta (só administrador, com a aba liberada).** A célula **Z3** da aba avisa "HÁ EDIÇÃO NÃO CONSOLIDADA"
+**Digitar direto nas abas EQA.CAP_Dados e EQA.Controllab_Dados (qualquer usuário logado, ADR-107).** Digite na última
+linha, que fica sempre vazia; ao digitar nela, a tabela ganha outra linha vazia, o Provedor vem sozinho e as fórmulas
+vêm junto. A coluna **Data** (Y, dd/mm/aaaa, até hoje) é obrigatória: a linha sem data fica em âmbar e o Z5 conta
+quantas faltam. Uma linha por vez (colar várias linhas de uma vez é recusado). A janela continua sendo o caminho com
+todas as conferências (resultado repetido, ano com 4 dígitos, SD negativo): na digitação direta, confira a contagem de
+repetidos no topo da aba depois de consolidar.
+
+**Edição direta.** A célula **Z3** da aba avisa "HÁ EDIÇÃO NÃO CONSOLIDADA"
 até o botão **Consolidar** da EQA_Base ou o **⟳ ATUALIZAR DADOS** (os dois levam a edição ao bias). As colunas de
 fórmula (Bias, |Bias| e as de apoio) recusam digitação; se uma delas for sobrescrita mesmo assim (colando), o Z3 avisa
 "FÓRMULA SOBRESCRITA" e o Audit_Log registra: restaure a fórmula copiando de outra linha da coluna (ADR-090).

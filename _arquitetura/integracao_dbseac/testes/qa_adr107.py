@@ -253,6 +253,62 @@ def executar(produto, caminho, saida):
             'grava a data; linha digitada sem data entra no Z5 e sai quando a data é digitada',
             ok3, {'recusas': rec, 'gravou': ok_g, 'data_gravada': str(dv), 'Z5': [z5_0, z5_1, z5_2]})
 
+        # ------------------------------------------------------------ D08 formulas acumuladas (T52-1)
+        # O ListRows.Add estendia as faixas acumuladas (COUNTIF($B$2:$B5) virava $B$2:$B6) e a rodada nova ficava sem
+        # ordem_rodada (some do Resumo). Digita uma 2a amostra da mesma rodada em cada aba e confere: cada coluna calculada
+        # com uma so formula R1C1, e a ordem_rodada (T) = oraculo calculado a partir da coluna B.
+        res8, ok8 = {}, True
+        xl.EnableEvents = True
+        for prov in TABS:
+            ws, lo = tabela(prov)
+            cd = col_data(lo)
+            nm = novas[prov][1]
+            ws.Activate()
+            q.ex.esperar()
+            r = ultima(lo)
+            erro = None
+            for c, v in [(2, ROD), (3, ano), (4, nm), (5, 'QA107-02'), (6, 105), (7, 100), (12, 'Acceptable'),
+                         (cd, serial_hoje)]:
+                try:
+                    ws.Cells(r, c).Select()
+                    ws.Cells(r, c).Value = v
+                    q.ex.esperar()
+                except Exception as ex_:                       # noqa: BLE001
+                    erro = f'{c}: {ex_!r}'
+                    break
+            recalc()
+            corpo = lo.DataBodyRange
+            dist = {}
+            for j in range(1, lo.ListColumns.Count + 1):
+                if j in DIGITACAO or j == cd:
+                    continue
+                v = corpo.Columns(j).FormulaR1C1
+                fs = {str(x[0]) for x in v if str(x[0]).startswith('=')} if not isinstance(v, str) else {v}
+                if len(fs) > 1:
+                    dist[j] = sorted(fs)[:3]
+            colb = [txt(x[0]) for x in corpo.Columns(2).Value]
+            colt = [x[0] for x in corpo.Columns(20).Value]
+            vistos, m, esp = set(), 0, []
+            for b in colb:
+                if not b:
+                    esp.append('')
+                elif b.upper() in vistos:          # COUNTIF nao diferencia maiusculas
+                    esp.append('')
+                else:
+                    vistos.add(b.upper())
+                    m += 1
+                    esp.append(m)
+            erradas = [(lo.DataBodyRange.Row + i, colb[i], colt[i], esp[i]) for i in range(len(colb))
+                       if not ((esp[i] == '' and colt[i] in (None, '')) or
+                               (esp[i] != '' and isinstance(colt[i], float) and int(colt[i]) == esp[i]))]
+            okk = erro is None and not dist and not erradas
+            ok8 = ok8 and okk
+            res8[prov] = {'linha': r, 'erro': erro, 'formulas_distintas': dist, 'ordem_rodada_erradas': erradas[:6],
+                          'ordem_rodada_da_rodada': [colt[i] for i in range(len(colb)) if colb[i] == ROD]}
+        xl.EnableEvents = False
+        reg('D08 Fórmulas acumuladas (T52-1): depois de digitar e gravar linhas novas, cada coluna calculada tem uma só '
+            'fórmula e a ordem_rodada (T) = oráculo a partir da coluna B (a rodada nova aparece no Resumo)', ok8, res8)
+
         # ------------------------------------------------------------ D04 consolidacao + oraculo
         consol = run('mEQA.ConsolidarSePendente')
         q.run('mIncerteza.RecalcularIncerteza', teto=900)
