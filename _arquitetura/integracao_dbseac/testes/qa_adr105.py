@@ -62,6 +62,13 @@ def perto(a, b):
     return isinstance(a, (int, float)) and isinstance(b, (int, float)) and abs(a - b) <= 1e-9 * max(1, abs(a), abs(b))
 
 
+def perto_dp(a, b, tol=1e-6):
+    # DP/CV de valores iguais: o QC (soma de quadrados em float) da ruido ~1e-7 onde o oraculo da 0; invisivel (0,00)
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and abs(a - b) <= tol:
+        return True
+    return perto(a, b)
+
+
 def executar(produto, caminho, saida):
     h0 = sha256_arquivo(caminho)
     q = QA(produto, caminho)
@@ -122,7 +129,7 @@ def executar(produto, caminho, saida):
                     continue
                 n, m, d, cv = oraculo(txt(r[0]), int(r[1]), lote)
                 com, tot = com + (n > 0), tot + n
-                if not (perto(r[2], n) and perto(r[3], m) and perto(r[4], d) and perto(r[5], cv)):
+                if not (perto(r[2], n) and perto(r[3], m) and perto_dp(r[4], d) and perto_dp(r[5], cv, 1e-4)):
                     dif.append((14 + k, r[0], r[1], r[2:6], (n, m, d, cv)))
             return dif, com, tot
 

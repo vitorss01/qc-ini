@@ -51,3 +51,8 @@ classifica e acrescenta: `qc-release-manager`. Prioridade futura: Alta / Média 
 | BK-44 | Abas de Resumo e desvios do CEQ, trava das colunas de fórmula e cores da Avaliação/barra de \|Bias\| ainda param na linha 5001/2001 (as tabelas têm ~550 linhas) | instaladores do ADR-064/090 (faixas fixas) | Tester 04/12 (P3); longe do limite hoje | faixas pela tabela, como o Z3 da 52 | baixa | baixo |
 | BK-45 | Hema: "controllab" em minúsculas digitado na M4 do Painel volta ao valor gravado sem mensagem (pela lista não acontece) | src/hema/Painel.cls | Tester 04/12 (P3) | aceitar sem diferenciar maiúsculas ou avisar | baixa | baixo |
 | BK-46 | Aviso no Painel quando o analito usa Controllab e o mapa W:Y não tem o nome dele (hoje só "SEM EP") | mEQA / Painel | Tester 04/12 (T52-2); por ora, instrução no GUIA | aviso explícito | média | baixo |
+
+## BK-47 — DP/CV de valores idênticos com ruído de ponto flutuante (09/12/2026)
+- Componente: cálculo de DP do período (Estatística/Painel). Com n valores iguais o DP sai ~1e-7 (CV ~1e-6 %) em vez de 0.
+- Justificativa do adiamento: invisível na tela (0,00), sem efeito em ET/Sigma/Westgard; mexer no cálculo exige ADR e autorização.
+- Benefício: DP exato 0. Prioridade futura: P3. Risco: baixo (trocar por fórmula de dois passos).

@@ -54,7 +54,13 @@ def escolher(q, rows, eq):
             continue
         if eq and str(r.get('EQUIPAMENTO', '')).upper() != eq:
             continue
-        cont[str(r['LOTE']).strip()] = cont.get(str(r['LOTE']).strip(), 0) + 1
+        k = (str(r['LOTE']).strip(), str(r.get('ANALITO', '')).strip().upper(), str(r.get('NIVEL', '')))
+        cont[k] = cont.get(k, 0) + 1
+    # o caso L02 precisa de um par analito x nivel com >= 20 resultados (nao basta o total do lote)
+    porlote = {}
+    for (l_, _a, _n), c_ in cont.items():
+        porlote[l_] = max(porlote.get(l_, 0), c_)
+    cont = porlote
     cand = [(cont.get(l, 0), l) for l in cad if l != atual and l.replace('.0', '') != atual]
     cand.sort(reverse=True)
     for n, l in cand:
