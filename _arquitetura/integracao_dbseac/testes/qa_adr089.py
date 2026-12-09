@@ -43,8 +43,9 @@ import painel_layout  # noqa: E402  (ADR-103)
 
 SETA = '→'
 CANON = {'Bioquimica': 'Proteína total', 'Hematologia': 'RBC'}
-FORA = {'Bioquimica': [('CAP', 'Protein, total'), ('CAP', 'Hemoglobin A1c'), ('Controllab', 'Proteína total')],
-        'Hematologia': [('CAP', 'Red Blood Cell'), ('Controllab', 'RBC')]}
+# ADR-108: o nome do QC entra sozinho no mapa do Controllab (e do CAP); fora do mapa = nome que o provedor usa e o QC nao
+FORA = {'Bioquimica': [('CAP', 'Protein, total'), ('CAP', 'Hemoglobin A1c'), ('Controllab', 'Proteinas totais (QA089)')],
+        'Hematologia': [('CAP', 'Red Blood Cell'), ('Controllab', 'Hemacias (QA089)')]}
 SEQ51 = {'Bioquimica': [('L4', 'DIMENSION 2'), ('C3', 'Hemoglobina glicada'), ('H3', "'8590"), ('K3', 2026), ('K4', 'Set')],
          'Hematologia': [('C3', 'WBC'), ('H3', "'602911"), ('K3', 2026), ('K4', 'Mar')]}
 
