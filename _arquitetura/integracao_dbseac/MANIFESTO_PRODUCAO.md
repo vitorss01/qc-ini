@@ -87,3 +87,9 @@ O hash muda a cada gravação no laboratório (uso normal). Para conferir a vers
 | 04/12/2026 | QC_Hematologia.xlsm | 41115782 | `12c1b068caf64d64f0b6782832db2360beb0d2f3a0410cc224130c17a1c7e016` | e6cab29 | Entrega 53 (idem): 32/32 suítes, 0 FAIL; produção anterior `dbba008d0ab3977f…`; backup `_backup_pre_integracao_2026-12-04_2025` |
 | 04/12/2026 | QC_Bioquimica.xlsm | 37244054 | `a72a61431c5af13a78e36feea26a6c261ac9aa0e2b5951b0de19be4e4032c3d5` | — | Dado, não código: 1º ATUALIZAR depois da entrega 53 (`aplicar_atualizar.py`): ATIVO 37.004 → 38.117 (+1.113), IMPLAUSIVEL 44 → 45; 59 participantes lote/analito mudaram; 4 erros de governança na QA_INTEGRACAO, os mesmos das execuções anteriores; blindagem TRAVADO; backup _backup_pre_atualizar_2026-12-04_2028 |
 | 04/12/2026 | QC_Hematologia.xlsm | 41373481 | `c117cfe19a0e2593a7174d126cc9c849d616608b676e5880be12ff920375bf78` | — | Idem: ATIVO 48.640 → 49.601 (+961), outros status iguais; 62 participantes mudaram; QA 0 erro; blindagem TRAVADO; backup _backup_pre_atualizar_2026-12-04_2030 |
+
+## 09/12/2026 20:43 — entrega 54 (ADR-108)
+| Produto | sha256 | Backup |
+|---|---|---|
+| Bioquímica | `77cb826b616051a7…` | `_backup_pre_integracao_2026-12-09_2043` |
+| Hematologia | `bffdc5c5c787e031…` | `_backup_pre_integracao_2026-12-09_2043` |

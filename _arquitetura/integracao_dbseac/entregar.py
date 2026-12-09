@@ -147,7 +147,10 @@ def entregar(produto, modo, testar, pasta, origem=None):
     if sha(original) != sha_inicio:
         return False, 'a producao mudou enquanto era copiada: rodar de novo com o arquivo fechado'
     # ADR-108: a referencia tambem passa para a senha nova (as suites abrem com senha_abas.SENHA); nao e a producao
+    with open(os.path.join(trab, 'producao_sha256.txt'), 'w') as f:   # a producao antes da troca (trocar_producao.py)
+        f.write(sha_inicio)
     subprocess.run([sys.executable, '-u', os.path.join(AQUI, 'rechavear_senha.py'), original], check=True)
+    sha_ref = sha(original)          # ADR-108: a referencia rechaveada e a que as suites nao podem alterar
     print(f'\n## {produto}\n   producao sha256 {sha_inicio[:16]} -> copia de trabalho', flush=True)
 
     # cada instalador instala TODO o VBA atual (codigo_atual.py) e cuida da sua parte de planilha
@@ -216,7 +219,7 @@ def entregar(produto, modo, testar, pasta, origem=None):
             return False, f'{suite} falhou (ver {trab})'
     if sha(alvo) != instalado:
         return False, 'o arquivo instalado mudou durante os testes'
-    if sha(original) != sha_inicio:
+    if sha(original) != sha_ref:
         return False, 'a copia da producao original mudou durante os testes (uma suite a alterou)'
 
     # a producao foi gravada no laboratorio durante as horas de teste: trocar agora apagaria o que foi lancado

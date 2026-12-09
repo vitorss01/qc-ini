@@ -68,7 +68,8 @@ def main(a):
     if not entregar.sha(alvo).startswith(sha16):
         print('NAO TROCADA: o instalado mudou (sha diferente do impresso na instalacao)')
         return 1
-    if entregar.sha(prod) != entregar.sha(original):
+    ref = os.path.join(trab, 'producao_sha256.txt')   # ADR-108: a copia original e rechaveada; vale o sha gravado antes
+    if not entregar.sha(prod).startswith(open(ref).read().strip() if os.path.exists(ref) else entregar.sha(original)):
         print('NAO TROCADA: a producao foi gravada depois do inicio da entrega (alguem salvou). Rodar de novo.')
         return 1
     bk = os.path.join(entregar.RAIZ, '_backup_pre_integracao_' + time.strftime('%Y-%m-%d_%H%M'))

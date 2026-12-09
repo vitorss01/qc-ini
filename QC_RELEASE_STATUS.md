@@ -3,6 +3,8 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
+> **09/12/2026:** a **entrega 54 (ADR-108)** está **em produção nos dois desde 09/12 20:43** (Bio `77cb826b616051a7…`, Hema `bffdc5c5c787e031…`; backups `_backup_pre_integracao_2026-12-09_2043`; código `89ce08d` + correção da trava de sha). Conteúdo: senha das abas fora do repositório (`senha_abas.py` + `.senha_abas.secrets`, rechaveada), mapa do CEQ sincronizado com os analitos (CAP e Controllab), aviso no Painel (M3) quando o provedor escolhido não tem resultados. Gate: 34 suítes direcionadas OK nos dois; troca feita por `trocar_producao.py` porque a trava da cópia original não previa a rechaveação (defeito da ferramenta, corrigido). Usuários da central chegam aos dois (8/8, papéis corretos); **SENHA_HASH vazio na central: o ADMIN precisa definir as senhas em CADASTRAR / REDEFINIR SENHA**. Falta (usuário): tornar o repositório privado. BK-46 resolvido pelo ADR-108; BK-47 novo (P3).
+
 > **04/12/2026:** a entrega 53 (T52-1, sobre a 51 e a 52) está **em produção nos dois desde 04/12** (Bio `9c0f1548…`, Hema `12c1b068…`; código `e6cab29`). Relatório de release: `_arquitetura/agentes/relatorios/2026-12-04_RELEASE_entregas51_53.md`, **RC APROVADO PARA ENTREGA com ressalvas**. ATUALIZAR DADOS feito às 20:30 (Bio `a72a6143…`, Hema `c117cfe1…`). Falta: o ADM preencher o mapa do Controllab (T52-2); senhas das abas e repositório privado (usuário, na conclusão).
 
 ## Release: entrega 50 (ADR-104) — em produção nos dois produtos desde 03/12/2026, RC aprovado com ressalvas
