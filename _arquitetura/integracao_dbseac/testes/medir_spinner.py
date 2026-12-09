@@ -12,6 +12,7 @@ Cenarios: frio (1a troca depois de abrir: simula o Workbook_Open e o login), que
 lista C3 (escolha pelo nome, com eventos) e componentes (cada rotina do motor sozinha, em calculo
 manual). Nada e salvo.
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import json
 import os
 import statistics
@@ -82,7 +83,7 @@ def medir(produto, caminho, n=12, visivel=False):
     try:
         wb = ex.abrir(caminho)
         try:
-            wb.Unprotect('qcini2025')
+            wb.Unprotect(_SENHA_ABAS)
         except Exception:
             pass
         for ws in wb.Worksheets:

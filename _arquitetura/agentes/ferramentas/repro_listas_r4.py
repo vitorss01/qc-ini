@@ -72,8 +72,10 @@ def val(cel):
 def senha_planilha():
     """Senha de protecao das abas lida do instalador (nao repetida neste arquivo versionado)."""
     import re
-    t = open(os.path.join(REPO, '_arquitetura', 'integracao_dbseac', 'camada_dados.py'), encoding='utf-8').read()
-    return re.search(r"^SENHA\s*=\s*'([^']+)'", t, re.M).group(1)
+    import sys as _s  # ADR-108: senha fora do repositorio
+    _s.path.insert(0, os.path.join(REPO, '_arquitetura', 'integracao_dbseac'))
+    import senha_abas
+    return senha_abas.SENHA
 
 
 def varrer_listas(wb, sep):

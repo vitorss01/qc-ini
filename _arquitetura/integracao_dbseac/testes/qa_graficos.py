@@ -14,6 +14,7 @@ estar na frente) e a foto vai junto da evidencia.
 O Excel nao tem evento de zoom: G02 muda o zoom e NAO clica em nada -- a largura tem de se
 reajustar sozinha (vigia). G07 fecha com o vigia ligado e confere que o Excel NAO reabre o arquivo.
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import ctypes
 import json
 import os
@@ -171,7 +172,7 @@ def abrir(caminho, eventos=True):
     wb = ex.abrir(caminho)
     ex.xl.WindowState = -4137                       # maximizada: area util real
     try:
-        wb.Unprotect('qcini2025')
+        wb.Unprotect(_SENHA_ABAS)
     except Exception:
         pass
     for ws in wb.Worksheets:

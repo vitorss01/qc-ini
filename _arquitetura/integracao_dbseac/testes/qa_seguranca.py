@@ -11,6 +11,7 @@ calculado aqui (SHA-256 da senha ASCII, o mesmo que o SHA256Hex do VBA). Nada e 
 A pergunta de cada teste e a do achado CRITICO da FASE3A: alguem consegue se promover,
 assumir a identidade de outro ou agir sem deixar rastro?
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import hashlib
 import json
 import os
@@ -24,7 +25,7 @@ import xlh  # noqa: E402
 import blindar_entrega  # noqa: E402
 
 RES = []
-SENHA_PROT = 'qcini2025'
+SENHA_PROT = _SENHA_ABAS
 SENHAS = {'QA_ADM': 'QaAdm#2026x', 'QA_ANA': 'QaAna#2026y', 'QA_TEC': 'QaTec#2026z'}
 NOVAS = {'QA_TEC2': 'QaTec2#2026w', 'QA_ANA_NOVA': 'QaAnaNova#2026v', 'QA_ADM_RESET': 'QaReset#2026u',
          'QA_ADM_PROPRIA': 'QaAdmPropria#2026t', 'QA_FORJA': 'QaForja#2026s'}

@@ -23,6 +23,7 @@ O caso do usuario (15/10/2026): trocou 8974 -> 8973 no Painel com a Media/DP dig
       esta vazia (layout antigo e de valores); com outro valor na store: CONFLITO, nao grava
   A10 seguranca do teste: arquivo de entrada intacto
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import json
 import os
 import sys
@@ -256,7 +257,7 @@ def executar(produto, caminho, saida):
                 # tela do motor DESATUALIZADA de proposito (eventos desligados): antes, a troca gravava ESTA tela no lote
                 q.ex.xl.EnableEvents = False
                 lin = 4 + nomes_cat.index(an)
-                e.Unprotect('qcini2025')
+                e.Unprotect(_SENHA_ABAS)
                 e.Range(f'E{lin}').Value = 123456.0
                 q.ex.xl.EnableEvents = True
             trocar(l)
@@ -405,7 +406,7 @@ def executar(produto, caminho, saida):
         rL = hL + O_AN + nomes_cat.index(an2)
         vazioL = q.run('mLotes.ValorDoLote', L, an2, 1)
         q.ex.xl.EnableEvents = False
-        b.Unprotect('qcini2025')
+        b.Unprotect(_SENHA_ABAS)
         b.Cells(r9 + 1, 5).Formula = '=IF(1=1,"","")'               # (a) o layout antigo: E:J com formula
         b.Cells(r9, 5).Value = 7.7777                               #     digitado com os eventos desligados
         if anC:

@@ -44,6 +44,7 @@ corridas, alvo (Media/DP), filtro da Estatistica. Nada salvo.
   F00 seguranca do teste: arquivo de entrada intacto (SHA-256 no inicio e no fim)
 Sai com 1 se algum falhar.
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import collections
 import datetime as dt
 import json
@@ -65,7 +66,7 @@ import qa_etl as etl  # noqa: E402
 import painel_layout  # noqa: E402  (ADR-103)
 
 SIM = 'SIM'
-SENHA = 'qcini2025'
+SENHA = _SENHA_ABAS
 TB_MAN = 'tblResultados_Manuais'
 TB_INAT = 'tblInativacao_NaoConformes'
 TB_COM = 'tblComentariosTecnicos'

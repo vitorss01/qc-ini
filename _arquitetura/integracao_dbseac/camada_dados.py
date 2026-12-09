@@ -13,6 +13,7 @@ M de pq/*.m, tabela de saida e recarregada.
 
 Usado pelo instalador (instalar_integracao.py) e pelos testes.
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import os
 import re
 import sys
@@ -25,7 +26,7 @@ import pqlib  # noqa: E402
 import tema  # noqa: E402
 import config_produtos as cp  # noqa: E402
 
-SENHA = 'qcini2025'
+SENHA = _SENHA_ABAS
 LINHA_CAB = 6           # cabecalho de toda tabela das abas novas
 FOLGA_ENTRADA = {'tblResultados_Manuais': 300, 'tblInativacao_NaoConformes': 500, 'tblComentariosTecnicos': 500}
 

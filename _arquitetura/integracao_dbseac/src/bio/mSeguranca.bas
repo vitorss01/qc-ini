@@ -41,7 +41,7 @@ Private mPapelAntesGravar As String
 ' de COMPILACAO -- que derruba o projeto inteiro, nao so a rotina.
 Public Function LiberarEscrita(ByVal ws As Worksheet) As Boolean
     LiberarEscrita = ws.ProtectContents
-    If LiberarEscrita Then ws.Unprotect Password:="qcini2025"
+    If LiberarEscrita Then ws.Unprotect Password:=SENHA_ABAS
 End Function
 
 
@@ -61,7 +61,7 @@ End Function
 Public Sub RestaurarProtecao(ByVal ws As Worksheet, ByVal estava As Boolean)
     If Not estava Then Exit Sub
     On Error Resume Next
-    ws.Protect Password:="qcini2025", UserInterfaceOnly:=True, _
+    ws.Protect Password:=SENHA_ABAS, UserInterfaceOnly:=True, _
                DrawingObjects:=False, Contents:=True, Scenarios:=True
 End Sub
 
@@ -641,7 +641,7 @@ End Sub
 ' o nome "protegerEstrutura" manda (VERDADEIRO na Hematologia).
 Private Sub LiberarEstrutura()
     On Error Resume Next
-    ThisWorkbook.Unprotect Password:="qcini2025"
+    ThisWorkbook.Unprotect Password:=SENHA_ABAS
 End Sub
 
 Private Sub RestaurarEstrutura()
@@ -649,7 +649,7 @@ Private Sub RestaurarEstrutura()
     On Error Resume Next
     v = Application.Evaluate("protegerEstrutura")
     If VarType(v) = vbBoolean Then
-        If v Then ThisWorkbook.Protect Password:="qcini2025", Structure:=True
+        If v Then ThisWorkbook.Protect Password:=SENHA_ABAS, Structure:=True
     End If
 End Sub
 
@@ -719,7 +719,7 @@ Public Sub UnprotectAll()
     For Each ws In ThisWorkbook.Worksheets
         ' a trilha (Audit_*) continua protegida tambem para o ADM: desprotegida, a sessao ADM
         ' editava o Audit_Log sem deixar rastro (auditoria 04/10/2026). Quem grava nela e o mAuditoria.
-        If Not ws.Name Like "Audit_*" Then ws.Unprotect Password:="qcini2025"
+        If Not ws.Name Like "Audit_*" Then ws.Unprotect Password:=SENHA_ABAS
     Next ws
 End Sub
 
@@ -789,7 +789,7 @@ Public Sub TrancarParaGravar()
         If ws.Name <> SHEET_LOGIN Then ws.Visible = xlSheetVeryHidden
     Next ws
     ReprotectAll
-    ThisWorkbook.Protect Password:="qcini2025", Structure:=True     ' no disco, sempre travada
+    ThisWorkbook.Protect Password:=SENHA_ABAS, Structure:=True     ' no disco, sempre travada
 End Sub
 
 Public Sub RestaurarAposGravar()
@@ -806,7 +806,7 @@ Public Sub RestaurarAposGravar()
     If mModoDev Then
         LiberarEstrutura
         For Each ws In ThisWorkbook.Worksheets
-            ws.Unprotect Password:="qcini2025"
+            ws.Unprotect Password:=SENHA_ABAS
             ws.Visible = xlSheetVisible
         Next ws
     ElseIf SessaoAtiva() Then
@@ -830,7 +830,7 @@ Public Sub ReprotectAll()
             ' protecao generica tirava as duas a cada login, ate o proximo evento
             mAuditoria.ProtegerAudit ws
         Else
-            ws.Protect Password:="qcini2025", UserInterfaceOnly:=True, DrawingObjects:=False, Contents:=True, Scenarios:=True
+            ws.Protect Password:=SENHA_ABAS, UserInterfaceOnly:=True, DrawingObjects:=False, Contents:=True, Scenarios:=True
         End If
     Next ws
 End Sub
@@ -879,7 +879,7 @@ Public Function AtivarModoDesenvolvedor(ByVal senha As String) As Boolean
     On Error Resume Next
     LiberarEstrutura
     For Each ws In ThisWorkbook.Worksheets
-        ws.Unprotect Password:="qcini2025"
+        ws.Unprotect Password:=SENHA_ABAS
         ws.Visible = xlSheetVisible
     Next ws
     On Error GoTo 0

@@ -32,6 +32,7 @@ comparado com o que o VBA devolve -- celula a celula na aba e chamada a chamada 
       calculam, K5 nao diz "ilegivel" e as listas atualizam sem erro.
 Nada e salvo no arquivo testado.
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import functools
 import json
 import os
@@ -44,7 +45,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 from qa_final import QA, reg, RES  # noqa: E402
 
-SENHA = 'qcini2025'
+SENHA = _SENHA_ABAS
 TOL = 1e-9
 FIXOS = ['TODAS']                                   # ADR-072: so TODAS + rodadas existentes na lista
 LISTAS = {'lstAnosCAP': 'AF', 'lstAnosCTL': 'AG', 'lstRodadasCAP': 'AH', 'lstRodadasCTL': 'AI', 'lstRodadasEQA': 'AJ'}

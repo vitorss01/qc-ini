@@ -24,6 +24,7 @@ CONTRATO
   Os testes assertam o comportamento-ALVO das correcoes (D05, D06, D08, D09, D10, D12, D14). Onde o
   codigo atual ainda nao corrigiu, o FAIL e a prova do defeito: o nome do teste diz "(hoje falha: prova Dnn)".
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import collections
 import datetime as dt
 import hashlib
@@ -41,7 +42,7 @@ sys.path.insert(0, AQUI)
 from qa_final import QA, reg, RES, NAO  # noqa: E402
 
 SIM = 'SIM'
-SENHA = 'qcini2025'
+SENHA = _SENHA_ABAS
 EPOCA = dt.datetime(1899, 12, 30)
 TOL_REL = 1e-9
 RESULTADOS = os.path.join(AQUI, 'resultados')
@@ -479,12 +480,12 @@ class Ctx:
             ws = lo.Parent                            # colunas carimbadas (DATA/USUARIO) sao travadas: a aba
             prot = bool(ws.ProtectContents)           # e liberada so para a limpeza, como o LiberarEscrita do VBA
             if prot:
-                ws.Unprotect('qcini2025')
+                ws.Unprotect(_SENHA_ABAS)
             try:
                 alvo.ClearContents()
             finally:
                 if prot:
-                    ws.Protect('qcini2025', False, True, True, True)   # senha, desenhos, conteudo, cenarios, UI only
+                    ws.Protect(_SENHA_ABAS, False, True, True, True)   # senha, desenhos, conteudo, cenarios, UI only
 
     def manual(self, quando, analito, lote, nivel, resultado, equip, matriz=None, id_=None, omitir=(), repetir_id=False):
         """Uma linha na aba Digitar Resultados. Devolve (linha da tabela, ID que o evento deixou na celula).

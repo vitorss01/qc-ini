@@ -15,6 +15,7 @@ eqProvedor no ADR-050): e exatamente o que estes tetos pegam.
 14/11/2026: as medidas esperam a tarefa agendada DB_SEAC (Excel a cada 2 min, ~42 s) estar parada
 (medir_spinner.esperar_db_seac_livre): dentro da janela dela a propria producao passava do teto.
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import json
 import os
 import sys
@@ -42,11 +43,11 @@ def medir_selecao(produto, caminho):
     try:
         wb = ex.abrir(caminho)
         try:
-            wb.Unprotect('qcini2025')
+            wb.Unprotect(_SENHA_ABAS)
         except Exception:
             pass
         e = wb.Worksheets('Estatística')
-        e.Unprotect('qcini2025')
+        e.Unprotect(_SENHA_ABAS)
         ex.xl.Calculation = -4105
         ex.run("'" + wb.Name + "'!mIncerteza.RecalcularIncerteza", teto=600)
         ex.esperar()

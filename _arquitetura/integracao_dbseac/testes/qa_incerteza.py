@@ -7,6 +7,7 @@ Tudo o que a aba Estatistica e o Painel mostram e RECALCULADO aqui em Python a p
 crus (tblCQ_Final, EQA_Base e a digitacao do CAP) -- outra implementacao, mesma regra escrita no
 ADR-064 -- e comparado celula a celula. Nada e salvo no arquivo testado.
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import json
 import math
 import os
@@ -497,7 +498,7 @@ def executar(produto, caminho, saida):
             m_cel = q.wb.Names('Sigma_Meses').RefersToRange
             m0 = m_cel.Value
             try:
-                e.Unprotect('qcini2025')
+                e.Unprotect(_SENHA_ABAS)
             except Exception:
                 pass
             ev16, dif16 = {}, []
@@ -541,7 +542,7 @@ def executar(produto, caminho, saida):
             sys.path.insert(0, os.path.dirname(AQUI))
             import instalar_adr069 as i69
             try:
-                a.Unprotect('qcini2025')
+                a.Unprotect(_SENHA_ABAS)
             except Exception:
                 pass
             calc0 = q.ex.xl.Calculation
@@ -569,7 +570,7 @@ def executar(produto, caminho, saida):
         # decisao manual de Uso_Analitico na EQA_Base sobrevive a consolidacao
         b_ = q.wb.Worksheets('EQA_Base')
         try:
-            b_.Unprotect('qcini2025')
+            b_.Unprotect(_SENHA_ABAS)
         except Exception:
             pass
         ult_ = b_.Cells(b_.Rows.Count, 21).End(-4162).Row

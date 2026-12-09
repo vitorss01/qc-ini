@@ -35,6 +35,7 @@ Desvio consciente do plano, registrado na evidencia do E03: a colisao fracionari
 (ID_ORIGEM 9000009.4) contra S09A (9000009) NA MESMA CARGA, e nao contra S1 -- S1 entra na carga
 L1 para que o E01 prove o recebimento sem a contaminacao do D01.
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import collections
 import datetime as dt
 import hashlib
@@ -55,7 +56,7 @@ import gerar_seac_sintetico as gss  # noqa: E402
 
 SIM = 'SIM'
 NAO = 'NÃO'
-SENHA = 'qcini2025'
+SENHA = _SENHA_ABAS
 BASE_ID = 9000000
 CORRIDA_REAL = ('ATIVO', 'INATIVADO', 'SEM_VALOR', 'IMPLAUSIVEL',      # pq/DB_CQ_FINAL.m CORRIDA_REAL (ADR-088)
                 'LOTE_FORA_DO_CQ', 'LOTE_OUTRO_MATERIAL')                # ADR-091

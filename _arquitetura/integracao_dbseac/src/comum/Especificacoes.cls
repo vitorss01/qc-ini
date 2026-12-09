@@ -15,6 +15,10 @@ Private Sub Worksheet_Change(ByVal Target As Range)
             Exit Sub
         End If
     End If
+    If Not Intersect(Target, Me.Range("A4:A43")) Is Nothing Then
+        ' ADR-108: analito novo ou renomeado no catalogo -> entra sozinho no mapa do CEQ (EQA_Base W:Y)
+        mEQA.SincronizarMapaAnalitos
+    End If
     If Intersect(Target, Me.Range("E4:J43")) Is Nothing Then
         mEstatistica.EspecificacaoMudou       ' T50-2: fonte (S) ou biblioteca anual -> ETp do topo do Painel
         Exit Sub

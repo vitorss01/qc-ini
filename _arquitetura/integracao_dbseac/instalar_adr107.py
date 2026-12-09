@@ -387,6 +387,8 @@ def provedor_hema(ex, wb):
         if not p.Range(c).MergeCells and str(p.Range(c).Formula or '') != '':
             raise SystemExit(f'Painel!{c} ocupada: {p.Range(c).Formula!r} -- nada foi salvo')
     m3 = str(p.Range('M3').Value or '')
+    if 'AvisoProvedorSemDados' in str(p.Range('M3').Formula or ''):   # ADR-108: rotulo com o aviso do provedor
+        m3 = 'Controle externo (EQA)'
     if m3 not in ('', 'Controle externo (EQA)'):
         raise SystemExit(f'Painel!M3 ocupada: {m3!r} -- nada foi salvo')
     if m3 == '':

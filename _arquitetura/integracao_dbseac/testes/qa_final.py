@@ -11,6 +11,7 @@ eventos ligados (o Worksheet_Change carimba), roda mIntegracao.AtualizarDadosCor
 Cada teste devolve PASS/FAIL com a evidencia. Nada e salvo no arquivo, exceto
 no teste de fechar/reabrir (que trabalha numa copia propria).
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import collections
 import hashlib
 import json
@@ -64,7 +65,7 @@ class QA:
         erro = None
         for _ in range(6):
             try:
-                self.wb.Unprotect('qcini2025')
+                self.wb.Unprotect(_SENHA_ABAS)
             except Exception as e:
                 erro = e
             if not self.wb.ProtectStructure:
@@ -124,7 +125,7 @@ class QA:
     def cfg(self, chave, valor=None):
         """Le (e, com valor, grava) uma chave de tblConfigIntegracao, como o administrador faria."""
         lo = self.lo('tblConfigIntegracao')
-        self.ws('Cfg_Integracao').Unprotect('qcini2025')
+        self.ws('Cfg_Integracao').Unprotect(_SENHA_ABAS)
         vals = lo.DataBodyRange.Value
         lin = [i for i, r in enumerate(vals, 1) if str(r[0]).strip().upper() == chave][0]
         cel = lo.DataBodyRange.Cells(lin, 2)
@@ -461,7 +462,7 @@ def executar(produto, caminho, saida):
         if dts_lote:
             q.ex.xl.EnableEvents = False
             pai = q.ws('Painel')
-            pai.Unprotect('qcini2025')
+            pai.Unprotect(_SENHA_ABAS)
             pai.Range('B3').Value = cadastro.index(an_top) + 1
             # datas como NUMERO DE SERIE: o pywin32 converte datetime ingenuo por fuso (+3 h)
             serie = lambda d: float((d.replace(tzinfo=None) - dtm.datetime(1899, 12, 30)).days)
@@ -700,7 +701,7 @@ def executar(produto, caminho, saida):
             float(g4) if isinstance(g4, (int, float)) else None)
         if g4_serie is not None and g4_serie < serie_dia:
             q.ex.xl.EnableEvents = False
-            pai.Unprotect('qcini2025')
+            pai.Unprotect(_SENHA_ABAS)
             pai.Range('G4').Value = serie_dia
             q.ex.xl.EnableEvents = True
         q.atualizar()
@@ -866,7 +867,7 @@ def executar(produto, caminho, saida):
 
         # ---------------------------------------------------------------- falha nao vira "concluida"
         cfg = q.lo('tblConfigIntegracao')
-        q.ws('Cfg_Integracao').Unprotect('qcini2025')      # o administrador edita a configuracao
+        q.ws('Cfg_Integracao').Unprotect(_SENHA_ABAS)      # o administrador edita a configuracao
         vals = cfg.DataBodyRange.Value
         lin_c = [i for i, r in enumerate(vals, 1) if r[0] == 'CAMINHO_DB_SEAC'][0]
         cam = cfg.DataBodyRange.Cells(lin_c, 2).Value

@@ -39,7 +39,8 @@ import tema  # noqa: E402
 import camada_dados as cd  # noqa: E402
 import config_produtos as cp  # noqa: E402
 
-SENHA = 'qcini2025'
+import senha_abas  # noqa: E402  (ADR-108: senha fora do repositorio)
+SENHA = senha_abas.SENHA
 REMOVER_VBA = ['mBanco', 'mImportar', 'mOperacao', 'frmCorrida', 'frmMassa', 'frmExcluir', 'frmConfigEstatistica']
 ABAS_LEGADO = ['Importar', 'Resultados', 'EQC_Dados', 'DB_Resultados', 'Cfg_Status']
 NOMES_LEGADO = ['rRUN', 'rData', 'rNivel', 'rAnalito', 'rValor', 'rStatus', 'rLote', 'rFirst', 'rRunUnico', 'capBanco',
@@ -55,7 +56,7 @@ def log(*a):
 def codigo(caminho):
     with open(caminho, encoding='utf-8', newline='') as f:
         linhas = f.read().replace('\r\n', '\n').split('\n')
-    return '\r\n'.join(l for l in linhas if not l.startswith('Attribute ')).strip('\r\n') + '\r\n'
+    return senha_abas.aplicar('\r\n'.join(l for l in linhas if not l.startswith('Attribute ')).strip('\r\n') + '\r\n')
 
 
 def substituir_codigo(vbp, comp, texto, criar=True):
@@ -137,15 +138,10 @@ def aba_espec(wb):
 
 
 def desproteger_tudo(wb):
-    try:
-        wb.Unprotect(SENHA)
-    except Exception:
-        pass
+    # ADR-108: aceita a senha nova e, durante a troca, a anterior (senha_abas.SENHAS_ACEITAS)
+    senha_abas.desproteger(wb)
     for ws in wb.Worksheets:
-        try:
-            ws.Unprotect(SENHA)
-        except Exception:
-            pass
+        senha_abas.desproteger(ws)
 
 
 def col_letra(n):

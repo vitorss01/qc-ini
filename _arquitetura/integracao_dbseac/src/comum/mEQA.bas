@@ -549,6 +549,107 @@ End Function
 
 
 ' Texto do carimbo da ultima consolidacao, para exibir nas abas de digitacao.
+' ---------------------------------------------------------------------------
+' ADR-108: o mapa do CEQ acompanha o cadastro de analitos (aba Especificacoes, A4:A43), sem cadastro em dobro.
+' Para cada analito sem linha do provedor no mapa (coluna Y = analito), acrescenta "CAP | <analito> | <analito>" e
+' "Controllab | <analito> | <analito>": o nome no relatorio do provedor comeca igual ao do QC e o ADM so corrige a
+' celula X quando o provedor escreve diferente. Nada existente e apagado nem alterado; a chave PROVEDOR|NOME que ja
+' existir continua valendo (CarregarMapa fica com a primeira). Devolve o numero de linhas acrescentadas.
+' ---------------------------------------------------------------------------
+Public Function SincronizarMapaAnalitos() As Long
+    Dim ws As Worksheet, es As Worksheet, m As Variant, a As Variant, i As Long, j As Long
+    Dim temY As Object, temX As Object, prov As Variant, nome As String, livre As Long, n As Long
+    Dim prot As Boolean, ev As Boolean, lista As String, nE As Long, sE As String
+    On Error GoTo sai
+    Set ws = AbaPorNome(EQA_BASE)
+    If ws Is Nothing Then Exit Function
+    Set es = AbaPorNome(mLotes.AbaEspec())
+    If es Is Nothing Then Exit Function
+    m = ws.Range(ws.Cells(MAPA_R0, MAPA_C0), ws.Cells(MAPA_RN, MAPA_C0 + 2)).Value
+    a = es.Range("A4:A43").Value
+    Set temY = CreateObject("Scripting.Dictionary"): temY.CompareMode = vbTextCompare
+    Set temX = CreateObject("Scripting.Dictionary"): temX.CompareMode = vbTextCompare
+    livre = 0
+    For i = 1 To UBound(m, 1)
+        If Txt(m(i, 1)) <> "" Or Txt(m(i, 2)) <> "" Or Txt(m(i, 3)) <> "" Then
+            temY(Txt(m(i, 1)) & "|" & Txt(m(i, 3))) = True
+            temX(Txt(m(i, 1)) & "|" & Txt(m(i, 2))) = True
+        ElseIf livre = 0 Then
+            livre = i
+        End If
+    Next i
+    For j = 1 To UBound(a, 1)
+        nome = Txt(a(j, 1))
+        If nome <> "" Then
+            For Each prov In Array("CAP", "Controllab")
+                If Not temY.Exists(prov & "|" & nome) Then
+                    ' proxima linha totalmente vazia do mapa
+                    Do While livre > 0 And livre <= UBound(m, 1)
+                        If Txt(m(livre, 1)) = "" And Txt(m(livre, 2)) = "" And Txt(m(livre, 3)) = "" Then Exit Do
+                        livre = livre + 1
+                    Loop
+                    If livre = 0 Or livre > UBound(m, 1) Then
+                        mAuditoria.RegistrarLog "MAPA_CEQ_CHEIO", "EQA_Base: o mapa (W2:Y" & MAPA_RN & ") nao tem linha livre para " & prov & " | " & nome
+                        GoTo grava
+                    End If
+                    m(livre, 1) = prov
+                    ' o nome do provedor so comeca igual ao do QC se essa chave ainda nao aponta para outro analito
+                    If temX.Exists(prov & "|" & nome) Then m(livre, 2) = "" Else m(livre, 2) = nome
+                    m(livre, 3) = nome
+                    temY(prov & "|" & nome) = True
+                    temX(prov & "|" & nome) = True
+                    n = n + 1
+                    lista = lista & IIf(Len(lista) > 0, "; ", "") & prov & " " & nome
+                    livre = livre + 1
+                End If
+            Next prov
+        End If
+    Next j
+grava:
+    If n = 0 Then Exit Function
+    ev = Application.EnableEvents
+    Application.EnableEvents = False
+    prot = mSeguranca.LiberarEscritaRapida(ws)
+    ws.Range(ws.Cells(MAPA_R0, MAPA_C0), ws.Cells(MAPA_RN, MAPA_C0 + 2)).Value = m
+    mSeguranca.RestaurarProtecao ws, prot
+    Application.EnableEvents = ev
+    SincronizarMapaAnalitos = n
+    mAuditoria.RegistrarLog "MAPA_CEQ_SINCRONIZADO", "EQA_Base: " & n & " linha(s) do mapa criadas a partir do cadastro de analitos (" & Left$(lista, 400) & ")."
+    ' o mapa mudou: consolida de novo (o canonico das linhas do CEQ vem do mapa)
+    On Error Resume Next
+    ConsolidarBase False, "Mapa do CEQ (ADR-108)"
+    Exit Function
+sai:
+    nE = Err.Number: sE = Err.Description
+    On Error Resume Next
+    If prot Then mSeguranca.RestaurarProtecao ws, prot
+    If ev Then Application.EnableEvents = True
+    mAuditoria.RegistrarLog "MAPA_CEQ_FALHOU", "EQA_Base: " & sE
+End Function
+
+
+' ADR-108: texto da caixinha ao lado do provedor no Painel. "" quando o analito tem resultado de CEQ nesse provedor.
+' 'base' (EQA_Base!A:E) so liga a dependencia: a celula recalcula quando a base consolida, sem ser volatil.
+Public Function AvisoProvedorSemDados(ByVal analito As Variant, ByVal provedor As Variant, Optional ByVal base As Variant) As String
+    Dim ws As Worksheet, v As Variant, i As Long, a As String, p As String, ult As Long
+    On Error GoTo fim
+    a = Txt(analito): p = Txt(provedor)
+    If a = "" Or p = "" Then Exit Function
+    Set ws = AbaPorNome(EQA_BASE)
+    If ws Is Nothing Then Exit Function
+    ult = ws.Cells(ws.Rows.Count, B_PROVEDOR).End(xlUp).Row
+    If ult >= BASE_R0 Then
+        v = ws.Range(ws.Cells(BASE_R0, B_PROVEDOR), ws.Cells(ult, B_CANONICO)).Value
+        If Not IsArray(v) Then Exit Function
+        For i = 1 To UBound(v, 1)
+            If StrComp(Txt(v(i, 1)), p, vbTextCompare) = 0 And StrComp(Txt(v(i, B_CANONICO)), a, vbTextCompare) = 0 Then Exit Function
+        Next i
+    End If
+    AvisoProvedorSemDados = "Este analito n" & ChrW(227) & "o tem resultados de controle externo no " & p & _
+                            ". Escolha o outro provedor."
+fim:
+End Function
+
 ' ADR-089 (OC-0029/0030): o mapa de UM provedor, para a janela do CEQ mostrar o canonico e os pares %/#.
 ' Matriz (n x 2) nome do provedor | canonico; Empty sem nenhuma entrada.
 Public Function MapaDoProvedor(ByVal provedor As String) As Variant

@@ -269,6 +269,10 @@ Public Function SincronizarBlocos() As Long
     Dim ws As Worksheet, d As Object, prox As Long, k As Variant, faltam As Collection
     Dim prot As Boolean, ev As Boolean, n As Long, nE As Long, sE As String, lista As String
     If mDentro Then Exit Function
+    ' ADR-108: o mapa do CEQ acompanha o cadastro de analitos (barato quando nao ha nada a fazer)
+    On Error Resume Next
+    mEQA.SincronizarMapaAnalitos
+    On Error GoTo 0
     If Not BlocosAtivos() Then Exit Function
     Set ws = ThisWorkbook.Worksheets(BL_ABA)
     Set d = BlocosExistentes(ws, prox)

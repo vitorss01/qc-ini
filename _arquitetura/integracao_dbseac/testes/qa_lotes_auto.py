@@ -9,6 +9,7 @@ ligados, e as CAIXAS DE MENSAGEM DE VERDADE -- uma thread acha o dialogo do Exce
 clica Sim / Nao / OK como o usuario. Por fim fecha, reabre e faz login: o aviso tem de voltar.
 Nada e salvo no arquivo testado (a reabertura usa uma copia propria).
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import datetime as dtm
 import hashlib
 import json
@@ -127,7 +128,7 @@ def marca(q):
 
 def criar_adm(q):
     us = q.ws('Usuarios')
-    us.Unprotect('qcini2025')
+    us.Unprotect(_SENHA_ABAS)
     i = next(i for i in range(4, 54) if not us.Cells(i, 1).Value)
     us.Cells(i, 1).Value = 'QA_ADM_LOTES'
     us.Cells(i, 2).Value = 'QA'
@@ -145,7 +146,7 @@ def executar(produto, caminho, saida):
         # automatica (sempre as ultimas, anexadas) sao limpas -- so nesta copia, nunca salva.
         pre = [c for c in cadastro(q) if str(c[3] or '').startswith('automático em')]
         if pre:
-            ws.Unprotect('qcini2025')
+            ws.Unprotect(_SENHA_ABAS)
             q.ex.xl.EnableEvents = False
             for c in pre:
                 ws.Range(f'C{c[0]}:E{c[0]}').ClearContents()
@@ -258,7 +259,7 @@ def executar(produto, caminho, saida):
 
         # ------------------------------------------------------------ A10: sem buraco, cadastro cheio
         snap = ws.Range('C26:E125').Value
-        ws.Unprotect('qcini2025')
+        ws.Unprotect(_SENHA_ABAS)
         q.ex.xl.EnableEvents = False
         a, b = novos[-1], novos[-2] if len(novos) > 1 else None
         ws.Range(f'C{a[0]}').Value = ''                          # dois lotes "somem" do cadastro (buracos)
@@ -281,14 +282,14 @@ def executar(produto, caminho, saida):
             p[0] == 'OK' and p[1] == '1' and c125 and not buraco_reusado and len(p) > 3 and (p[3] != '' if b else True),
             {'retorno': r10, 'C125': c125, 'buraco_reusado': buraco_reusado})
         # desfaz (so nesta copia)
-        ws.Unprotect('qcini2025')
+        ws.Unprotect(_SENHA_ABAS)
         q.ex.xl.EnableEvents = False
         ws.Range('C26:E125').Value = snap
         q.ex.xl.EnableEvents = True
         q.run('mSeguranca.ReprotectAll')
 
         # ------------------------------------------------------------ A11: C21 enxerga os 100 lotes
-        ws.Unprotect('qcini2025')
+        ws.Unprotect(_SENHA_ABAS)
         q.ex.xl.EnableEvents = False
         c20 = ws.Range('C20').Value
         ws.Range('C60').NumberFormat = '@'
@@ -313,7 +314,7 @@ def executar(produto, caminho, saida):
             {'locked': trav, 'protegida': bool(ws.ProtectContents), 'sombra_oculta': ws.Columns(30).Hidden})
 
         criar_adm(q)
-        q.ws('Usuarios').Protect('qcini2025', False, True, True, True)
+        q.ws('Usuarios').Protect(_SENHA_ABAS, False, True, True, True)
     finally:
         # copia para a reabertura ANTES de fechar sem salvar: o estado (lotes registrados, ADM de teste) vai junto
         copia = caminho.replace('.xlsm', '_reabrir_lotes.xlsm')

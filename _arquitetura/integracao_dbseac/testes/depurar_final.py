@@ -6,6 +6,7 @@
                                     (N=0 -> todas) e mede; 'etapa' = nome de passo do let para
                                     devolver no lugar do resultado (localiza o passo que falha)
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import collections
 import os
 import re
@@ -35,7 +36,7 @@ def preparar(produto, copia):
     try:
         wb = xl.abrir(copia)
         try:
-            wb.Unprotect('qcini2025')
+            wb.Unprotect(_SENHA_ABAS)
         except Exception:
             pass
         wb.Queries.FastCombine = True

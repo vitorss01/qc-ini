@@ -30,6 +30,7 @@ a mesma funcao que a clsCht chama no evento do mouse, com o mesmo (nivel, serie,
   N12 dica do LJ: a republicacao do motor (AtualizarCalc) apaga o texto da caixa "tip" e muda a geracao das dicas;
       InputBox ANSI: mUI.TextoAnsi troca simbolos fora do cp1252 por texto visivel (">=", "sigma", "delta", "[?]")
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import datetime as dt
 import json
 import os
@@ -136,7 +137,7 @@ def executar(produto, caminho, saida):
         if dts:
             q.ex.xl.EnableEvents = False
             pai = q.ws('Painel')
-            pai.Unprotect('qcini2025')
+            pai.Unprotect(_SENHA_ABAS)
             pai.Range('B3').Value = cadastro.index(an_top) + 1
             serie = lambda d: float((d.replace(tzinfo=None) - dt.datetime(1899, 12, 30)).days)   # noqa: E731
             pai.Range('G3').Value = serie(min(dts))
@@ -207,7 +208,7 @@ def executar(produto, caminho, saida):
         data_res = dt.datetime(2001, 1, 1, 8, 0)
         q.ex.xl.EnableEvents = False
         try:
-            ws.Unprotect('qcini2025')
+            ws.Unprotect(_SENHA_ABAS)
         except Exception:                                    # noqa: BLE001
             pass
         lo.ListColumns('DATA_INATIVACAO').DataBodyRange.Cells(r_res, 1).Value = data_res

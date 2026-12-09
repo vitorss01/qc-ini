@@ -36,6 +36,7 @@ Public Const AUDIT_TAB As String = "tblAuditoria"
 Public Const AUDIT_R0 As Long = 4              ' primeira linha de dado
 Public Const AUDIT_SCHEMA As Long = 2          ' versao do layout
 Public Const VERSAO_SISTEMA As String = "1.0.0-rc1"
+Public Const SENHA_ABAS As String = "__SENHA_ABAS__"   ' ADR-108: o instalador troca o marcador pela senha (fora do repositorio)
 
 ' --- colunas -----------------------------------------------------------------
 Public Const AU_ID As Long = 1
@@ -387,7 +388,7 @@ End Function
 ' permissoes a tabela vira um bloco morto e o objetivo se perde.
 Public Sub ProtegerAudit(ByVal ws As Worksheet)
     On Error Resume Next
-    ws.Protect Password:="qcini2025", UserInterfaceOnly:=True, _
+    ws.Protect Password:=SENHA_ABAS, UserInterfaceOnly:=True, _
                DrawingObjects:=False, Contents:=True, Scenarios:=True, _
                AllowFiltering:=True, AllowSorting:=True, AllowFormattingColumns:=True
 End Sub

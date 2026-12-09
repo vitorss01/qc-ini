@@ -12,6 +12,7 @@ PARAMETRO_LOTE_ALTERADO na trilha. Nada e salvo.
 Sessao: o arquivo entregue e salvo blindado; aqui se faz o que o login faz (ReprotectAll,
 protecao com UserInterfaceOnly nesta sessao).
 """
+import os as _o_sa, sys as _s_sa; _s_sa.path.insert(0, _o_sa.path.dirname(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) if _o_sa.path.basename(_o_sa.path.dirname(_o_sa.path.abspath(__file__))) == 'testes' else _o_sa.path.dirname(_o_sa.path.abspath(__file__))); from senha_abas import SENHA as _SENHA_ABAS  # noqa: E402,E401 (ADR-108)
 import json
 import os
 import sys
@@ -41,7 +42,7 @@ def executar(produto, caminho, saida):
         else:
             # so um lote cadastrado: registra um lote de teste SEM parametros (so nesta copia)
             ws = cad.Worksheet
-            ws.Unprotect('qcini2025')
+            ws.Unprotect(_SENHA_ABAS)
             livre = next(c for c in cad.Cells if c.Value in (None, ''))
             livre.Value = LOTE_TESTE
             q.run('mSeguranca.ReprotectAll')
