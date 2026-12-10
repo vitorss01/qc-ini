@@ -3,6 +3,17 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
+> **10/12/2026 (tarde) — ADR-112, nos DOIS produtos:**
+> - **O que corrige:** um lote novo já ganhava o bloco completo na aba Analitos, mas os botões de abrir/recolher dos blocos novos ficavam presos nas linhas ocultas do bloco de cima, e o clique podia abrir o bloco errado. Agora os botões ficam sempre no cabeçalho do próprio lote e o clique identifica o bloco pelo nome do botão.
+> - **Produção:** Hema `ae3ff38f0c11121a…` (backup `_backup_pre_integracao_2026-12-10_1247`) e Bio `3e61d9712b24866e…` (backup `_backup_pre_integracao_2026-12-10_1254`). A Bio passa a ter também os ADR-109, 110 e 111.
+> - **Regressão:**
+>   - Hema: qa_adr112 7/0, qa_blocos_lote 14/0, qa_linhas_alvo 10/0, qa_lotes_limites 8/0, qa_adr111 11/0;
+>   - Bio: qa_adr112 7/0, qa_blocos_lote 14/0, qa_lotes_limites 8/0, qa_adr111 11/0, qa_alvos_manual 35/0, qa_adr103 21/0, qa_linhas_alvo 10/0.
+> - **Decisões do usuário (10/12):**
+>   - (3) a conferência/aprovação de alvos pelo RT deixa de ser obrigação: o RT se concentra em liberar, autorizar e assinar as corridas analíticas do dia;
+>   - (5) BK-47: não mexer, é irrelevante;
+>   - simplificar as cores dos blocos vai para o BK-48 (P3).
+
 > **10/12/2026:** três hotfixes na **Hematologia**, pedidos pelo usuário para o lote 630911 (sem alvos). Bio com o mesmo código no próximo gate (`qa_adr111` entrou nas SUITES_DO_LOTE).
 > - **ADR-109:** o INSERIR TODOS cria a linha do lote cadastrado na LotesStore.
 > - **ADR-110:** "só a Média" num lote sem DP avisava nada. Sem DP, o Painel fica SEM MÉDIA/DP, sem limites e sem Westgard; agora a macro avisa.

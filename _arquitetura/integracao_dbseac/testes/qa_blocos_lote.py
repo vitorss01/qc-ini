@@ -140,6 +140,18 @@ def executar(produto, caminho, saida):
         lote0 = txt(q.nome('loteParam').Value)
         catalogo = [txt(v[0]) for v in e.Range('A4:A43').Value]
 
+        # pre-condicao (10/12/2026): o lote em analise pode ainda nao ter Media/DP (lote novo, ex. 630911). Usa entao o
+        # lote mais recente do cadastro que tem Media N1/N2 e DP N1/N2 em algum analito, e o seleciona no Painel.
+        def tem_md(lote):
+            return any(a and num(q.run('mLotes.MediaDoLote', lote, a, 1)) and num(q.run('mLotes.MediaDoLote', lote, a, 2))
+                       and num(q.run('mLotes.DPDoLote', lote, a, 1)) and num(q.run('mLotes.DPDoLote', lote, a, 2))
+                       for a in catalogo[:8])
+        if not tem_md(lote0):
+            alt = next((l for l in reversed(cad) if l != lote0 and tem_md(l)), None)
+            if alt:
+                selecionar_lote(q, alt, 1)
+                lote0 = txt(q.nome('loteParam').Value)
+
         # ------------------------------------------------------------ BA persistencia
         bl = blocos(b)
         st = store(q)

@@ -223,6 +223,7 @@ def executar(produto, caminho, saida):
         resp('')
         st1 = store()
         div = []
+        mudam = 0                                                   # DPs que de fato mudam -> 1 linha de trilha cada
         for a in nomes:
             for nv in range(1, nlv + 1):
                 n_, m_, s_ = ora[a][nv]
@@ -232,6 +233,9 @@ def executar(produto, caminho, saida):
                     div.append((a, nv, 'media', V(L, a, 2 * nv - 1), m_))
                 dA = dp_ant(st0, LA, a, nv)
                 esperado = dA[0] if dA else st0[f'{U(L)}|{U(a)}'][1][2 + (nv - 1) * 2 + 1]
+                v0 = st0[f'{U(L)}|{U(a)}'][1][2 + (nv - 1) * 2 + 1]
+                if dA and not (num(v0) and abs(float(v0) - dA[0]) < 1e-12):
+                    mudam += 1
                 if not (perto(V(L, a, 2 * nv), esperado) or (esperado in (None, '') and V(L, a, 2 * nv) in (None, ''))):
                     div.append((a, nv, 'dp', V(L, a, 2 * nv), esperado))
                 if dA and bool(bit_lote(st1, L, a, nv) & 2) != dA[1]:
@@ -246,8 +250,8 @@ def executar(produto, caminho, saida):
             'EXCECAO, aviso amarelo, trilha; outras linhas intactas',
             ra.startswith(f'OK|{len(nomes)}|0|') and not div and f'lote anterior {LA}' in w and
             'EXCECAO TEMPORARIA' in w and marcas[1] == 'EXCECAO' and bool(run('OrigemTemporaria', w)) and
-            len(tr) >= 1 and not outras and f'DP copiado do lote anterior {LA}' in aviso,
-            {'retorno': ra[:80], 'div': div[:4], 'W': w[-140:], 'cond': cond, 'trilha': len(tr), 'outras': outras[:3],
+            len(tr) == mudam and not outras and f'DP copiado do lote anterior {LA}' in aviso,
+            {'retorno': ra[:80], 'div': div[:4], 'W': w[-140:], 'cond': cond, 'trilha': len(tr), 'trilha_esperada': mudam, 'outras': outras[:3],
              'aviso': aviso[:200]})
 
         # ------------------------------------------------------------ B01 manter

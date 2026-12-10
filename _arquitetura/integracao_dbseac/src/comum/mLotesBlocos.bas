@@ -252,6 +252,7 @@ Public Function MontarBlocos(ByVal nlv As Long) As String
     RestaurarProtecao ws, prot
     mDentro = False
     Application.EnableEvents = ev
+    RealinharBotoes                             ' ADR-112
     MontarBlocos = "OK|" & n
     Exit Function
 falha:
@@ -280,7 +281,10 @@ Public Function SincronizarBlocos() As Long
     For Each k In LotesDoCadastro()
         If Not d.Exists(CStr(k)) Then faltam.Add CStr(k)
     Next k
-    If faltam.Count = 0 Then Exit Function
+    If faltam.Count = 0 Then
+        RealinharBotoes                         ' ADR-112: ao ativar a aba / ao entrar, botoes no cabecalho do seu lote
+        Exit Function
+    End If
     mDentro = True
     ev = Application.EnableEvents
     Application.EnableEvents = False
@@ -299,6 +303,7 @@ fim:
     Application.EnableEvents = ev
     mDentro = False
     On Error Resume Next
+    RealinharBotoes                             ' ADR-112: o bloco novo e os de cima com os botoes no lugar
     If n > 0 Then mAuditoria.RegistrarLog "BLOCO_LOTE_CRIADO", "Aba Analitos: bloco criado para o(s) lote(s) " & lista & _
                                                        " (anos de referencia CLIA/VB = " & AnoPadrao() & ", ajustaveis no bloco)."
     If nE <> 0 Then mAuditoria.RegistrarLog "BLOCO_LOTE_FALHOU", "Aba Analitos: " & sE
@@ -777,7 +782,7 @@ End Sub
 Private Sub EstiloBotao(ByVal s As Shape, ByVal cor As Long)
     s.Fill.ForeColor.RGB = cor
     s.Line.Visible = msoFalse
-    s.Placement = xlMove
+    s.Placement = xlFreeFloating                ' ADR-112: posicao dada pelo RealinharBotoes, nunca pela ancora
     With s.TextFrame2
         .MarginLeft = 2: .MarginRight = 2: .MarginTop = 0: .MarginBottom = 0
         .WordWrap = msoFalse
@@ -805,13 +810,65 @@ Private Sub MostrarBloco(ByVal ws As Worksheet, ByVal h As Long, ByVal aberto As
     End If
 End Sub
 
+' ADR-112: o bloco vem do NOME do botao (blkTgl_<linha do cabecalho>), nunca da ancora. Ancorado (xlMove) numa linha
+' que o Excel escolhia entre as linhas OCULTAS do bloco de cima, o botao do lote novo abria o bloco do lote anterior.
 Private Function BlocoDoBotao(ByVal ws As Worksheet) As Long
     Dim nm As String
     On Error Resume Next
     nm = CStr(Application.Caller)
     If Len(nm) = 0 Then Exit Function
-    BlocoDoBotao = CabecalhoDe(ws.Shapes(nm).TopLeftCell.Row)
-    If Not EhCabecalho(ws, BlocoDoBotao) Then BlocoDoBotao = 0
+    BlocoDoBotao = BlocoDoBotaoNome(nm)
+End Function
+
+' Nucleo testavel do clique: linha do cabecalho do bloco do botao de nome nm (0 = nao e botao de bloco existente).
+Public Function BlocoDoBotaoNome(ByVal nm As String) As Long
+    Dim ws As Worksheet, h As Long
+    If Not BlocosAtivos() Then Exit Function
+    Set ws = ThisWorkbook.Worksheets(BL_ABA)
+    h = BlocoDoNome(nm)
+    If h > 0 Then If EhCabecalho(ws, h) Then BlocoDoBotaoNome = h
+End Function
+
+Private Function BlocoDoNome(ByVal nm As String) As Long
+    If InStr(nm, "_") = 0 Then Exit Function
+    BlocoDoNome = Val(Mid$(nm, InStrRev(nm, "_") + 1))
+End Function
+
+' ADR-112: cada botao do bloco no cabecalho do SEU lote (abrir/recolher em I:J, CIQ em K:N), flutuante, com o texto do
+' estado (aberto/recolhido). Chamado depois de toda abertura/recolhimento, criacao de bloco e ativacao da aba: e a
+' posicao, e nao a ancora, que manda. Devolve quantos botoes foram movidos. Barato (2 botoes por lote).
+Public Function RealinharBotoes() As Long
+    Dim ws As Worksheet, sh As Shape, h As Long, c As Range, prot As Boolean, n As Long, x As Double, y As Double
+    Dim w As Double, ht As Double, t As String
+    If Not BlocosAtivos() Then Exit Function
+    Set ws = ThisWorkbook.Worksheets(BL_ABA)
+    On Error GoTo fim
+    prot = LiberarEscritaRapida(ws)
+    For Each sh In ws.Shapes
+        If sh.Name Like "blkTgl_*" Or sh.Name Like "blkCIQ_*" Then
+            h = BlocoDoNome(sh.Name)
+            If EhCabecalho(ws, h) Then
+                If sh.Name Like "blkTgl_*" Then
+                    Set c = ws.Range(ws.Cells(h, 9), ws.Cells(h, 10))
+                Else
+                    Set c = ws.Range(ws.Cells(h, 11), ws.Cells(h, 14))
+                End If
+                x = c.Left + 3: y = c.Top + 3: w = c.Width - 6: ht = ws.Rows(h).RowHeight - 6
+                If sh.Placement <> xlFreeFloating Then sh.Placement = xlFreeFloating
+                If Abs(sh.Left - x) > 1.5 Or Abs(sh.Top - y) > 1.5 Or Abs(sh.Width - w) > 1.5 Or Abs(sh.Height - ht) > 1.5 Then
+                    sh.Left = x: sh.Top = y: sh.Width = w: sh.Height = ht
+                    n = n + 1
+                End If
+                If sh.Name Like "blkTgl_*" Then
+                    If ws.Rows(h + 1).Hidden Then t = ChrW(9654) & " abrir" Else t = ChrW(9660) & " recolher"
+                    If sh.TextFrame2.TextRange.Text <> t Then sh.TextFrame2.TextRange.Text = t
+                End If
+            End If
+        End If
+    Next sh
+fim:
+    RestaurarProtecao ws, prot
+    RealinharBotoes = n
 End Function
 
 ' Botao de cada bloco: abre se estava recolhido, recolhe se estava aberto. So as linhas DESTE bloco.
@@ -834,6 +891,7 @@ Public Sub AbrirBloco(ByVal h As Long, ByVal aberto As Boolean)
     tela = Application.ScreenUpdating
     Application.ScreenUpdating = False
     MostrarBloco ws, h, aberto
+    RealinharBotoes                             ' ADR-112: os blocos de baixo mudaram de lugar
     Application.ScreenUpdating = tela
 End Sub
 
@@ -858,6 +916,7 @@ Private Sub TodosOsBlocos(ByVal aberto As Boolean)
         h = h + BL_PASSO
     Loop
     RestaurarProtecao ws, prot
+    RealinharBotoes                             ' ADR-112
     Application.ScreenUpdating = tela
 End Sub
 
@@ -872,6 +931,7 @@ Public Sub IrBlocoDoLote(ByVal lote As String, Optional ByVal analito As String 
     prot = LiberarEscritaRapida(ws)
     MostrarBloco ws, h, True
     RestaurarProtecao ws, prot
+    RealinharBotoes                             ' ADR-112
     r = h + O_AN
     If Len(analito) > 0 Then
         For i = 0 To BL_NAN - 1
@@ -1182,6 +1242,7 @@ Public Sub PreencherCIQDoBloco()
     prot = LiberarEscritaRapida(ws)
     MostrarBloco ws, h, True
     RestaurarProtecao ws, prot
+    RealinharBotoes                             ' ADR-112: os blocos de baixo desceram
     If Left$(r, 5) = "ERRO|" Then
         Avisar "Falha ao calcular Média/DP do lote " & lote & ": " & Mid$(r, 6), vbCritical
         Exit Sub

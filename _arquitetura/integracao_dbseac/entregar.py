@@ -63,7 +63,8 @@ SUITES_DO_LOTE = ['qa_alvos_manual.py', 'qa_lotes_limites.py', 'qa_blocos_lote.p
                   'qa_adr105.py',                          # entrega 51 (ADR-105): filtro unico Painel = Estatistica
                   'qa_adr107.py',                          # entrega 52 (ADR-107): CEQ digitado, data, sem teto, provedor
                   'qa_adr108.py',   # ADR-108: senha fora do repo, mapa do CEQ = analitos, aviso
-                  'qa_adr111.py']   # ADR-111: so a Media -> manter DP / DP do lote anterior / DP do periodo
+                  'qa_adr111.py',   # ADR-111: so a Media -> manter DP / DP do lote anterior / DP do periodo
+                  'qa_adr112.py']   # ADR-112: lote novo na aba Analitos, botoes no cabecalho do proprio lote
 SUITES = ['qa_seguranca.py', 'qa_casos_extremos.py', 'qa_troca_lote.py', 'qa_lotes_auto.py',
           'qa_graficos.py', 'qa_incerteza.py', 'qa_desempenho.py', 'qa_final.py',
           'qa_etl_recebimento.py', 'qa_etl.py',          # ADR-066: QA-ETL-001, gate obrigatorio da camada de dados
@@ -98,7 +99,8 @@ SUITES = ['qa_seguranca.py', 'qa_casos_extremos.py', 'qa_troca_lote.py', 'qa_lot
           'qa_adr103.py',                                # ADR-103: entrega 49 (Sigma, varios analitos, Painel, bula)
           'qa_adr107.py',                                # ADR-107: entrega 52 (CEQ digitado, data, sem teto, provedor)
           'qa_adr108.py',   # ADR-108: senha fora do repo, mapa do CEQ = analitos, aviso
-          'qa_adr111.py']   # ADR-111: so a Media -> manter DP / DP do lote anterior / DP do periodo
+          'qa_adr111.py',   # ADR-111: so a Media -> manter DP / DP do lote anterior / DP do periodo
+                  'qa_adr112.py']   # ADR-112: lote novo na aba Analitos, botoes no cabecalho do proprio lote
 SUITES = SUITES[:1] + SUITES_DO_LOTE + [x for x in SUITES[1:] if x not in SUITES_DO_LOTE]
 # --direcionada (15/11/2026): o gate minimo de toda entrega -- seguranca/protecao, ATUALIZAR completo (qa_final),
 # camada de dados e equivalencia VBA x PQ (qa_etl, qa_sync), inativacoes reais preservadas (qa_migracao_adr070)

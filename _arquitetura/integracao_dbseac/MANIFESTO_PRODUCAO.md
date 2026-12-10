@@ -114,3 +114,12 @@ toda a fonte). Regressão: qa_adr103 21/0 e qa_alvos_manual 35/0. A Bioquímica 
 
 Base: produção `e634915366a7d198…` (ADR-110). Regressão numa cópia: qa_adr111 11/0, qa_alvos_manual 35/0,
 qa_adr103 21/0, qa_linhas_alvo 10/0. A Bioquímica recebe no próximo gate (qa_adr111 entrou nas SUITES_DO_LOTE).
+
+## 10/12/2026 12:47 / 12:54 — hotfix ADR-112 (Hematologia e Bioquímica)
+- Hema: `ae3ff38f0c11121a…` (antes `d40d4fa283b01b43…`), backup `_backup_pre_integracao_2026-12-10_1247`.
+- Bio: `3e61d9712b24866e…` (antes, produção da entrega 54), backup `_backup_pre_integracao_2026-12-10_1254`. Leva também
+  os ADR-109, 110 e 111.
+- Instalação: `instalar_adr109.py <produto>` numa cópia; produção conferida livre e com sha inalterado antes da troca;
+  sha conferido depois da troca.
+- Bio: havia um `~$QC_Bioquimica.xlsm` de 17/11, mais antigo que a produção. É sobra de sessão antiga, e o arquivo não
+  estava aberto (teste rename/r+b).

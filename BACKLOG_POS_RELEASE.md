@@ -56,3 +56,13 @@ classifica e acrescenta: `qc-release-manager`. Prioridade futura: Alta / Média 
 - Componente: cálculo de DP do período (Estatística/Painel). Com n valores iguais o DP sai ~1e-7 (CV ~1e-6 %) em vez de 0.
 - Justificativa do adiamento: invisível na tela (0,00), sem efeito em ET/Sigma/Westgard; mexer no cálculo exige ADR e autorização.
 - Benefício: DP exato 0. Prioridade futura: P3. Risco: baixo (trocar por fórmula de dois passos).
+- **Decisão do usuário (10/12/2026): NÃO MEXER** — irrelevante. Fica registrado só como conhecimento; não implementar.
+
+## BK-48 — Simplificar a paleta e o desenho dos blocos da aba Analitos (10/12/2026)
+- Componente: `mLotesBlocos.FormatarBloco` (cores do cabeçalho, das faixas N1/N2/N3 e das especificações).
+- Sugestão do usuário: colorir só o essencial, para facilitar a construção e a manutenção.
+- Justificativa do adiamento: feature freeze. O bloco de um lote novo já sai idêntico aos outros, porque toda a
+  formatação está num só lugar e o ADR-112 N01 o prova. Simplificar exigiria reformatar os blocos existentes nos dois
+  produtos e rever os testes de formatação.
+- Benefício: menos código de formatação e tela mais limpa. Prioridade futura: P3. Risco: baixo a médio (só aparência,
+  mas toca todos os blocos).
