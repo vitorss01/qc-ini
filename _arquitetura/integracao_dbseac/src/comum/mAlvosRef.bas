@@ -203,6 +203,31 @@ Private Function CampoNoModo(ByVal modo As Long, ByVal j As Long) As Boolean
     CampoNoModo = (modo = 1) Or (modo = 2 And j = 1) Or (modo = 3 And j = 2)
 End Function
 
+' ADR-110: o campo que o modo NAO transfere (modo 2 -> DP, modo 3 -> Media) esta vazio no lote em algum nivel? Sem ele o
+' Painel nao tem limite (M +/- k DP): fica "SEM MEDIA/DP" e o Westgard nao roda. Devolve "N1, N3" ou "".
+Private Function NiveisSemOutro(ByVal lote As String, ByVal an As String, ByVal modo As Long) As String
+    Dim nv As Long, j As Long, v As Variant, t As String
+    If modo <> 2 And modo <> 3 Then Exit Function
+    For nv = 1 To NLV()
+        If modo = 2 Then j = 2 * nv Else j = 2 * nv - 1
+        v = mLotes.ValorDoLote(lote, an, j)
+        If Not NumOk(v) Then
+            t = t & IIf(Len(t) > 0, ", ", "") & "N" & nv
+        ElseIf CDbl(v) <= 0 Then
+            t = t & IIf(Len(t) > 0, ", ", "") & "N" & nv
+        End If
+    Next nv
+    NiveisSemOutro = t
+End Function
+
+Private Function TextoSemOutro(ByVal lote As String, ByVal modo As Long, ByVal quais As String) As String
+    TextoSemOutro = "ATENÇÃO: o lote " & lote & " NÃO TEM " & IIf(modo = 2, "DP", "MÉDIA") & " em: " & quais & "." & _
+        vbCrLf & vbCrLf & "Gravando só " & IIf(modo = 2, "a Média", "o DP") & ", o Painel NÃO calcula os limites " & _
+        "(Média ± k·DP) e as regras de Westgard não são aplicadas (fica SEM MÉDIA/DP)." & vbCrLf & vbCrLf & _
+        "SIM = gravar Média E DP do período (recomendado; os limites passam a valer)" & vbCrLf & _
+        "NÃO = gravar só " & IIf(modo = 2, "a Média", "o DP") & " mesmo assim"
+End Function
+
 ' Origem temporaria (aviso amarelo na apuracao): excecao manual ou alvo com N abaixo do recomendado.
 Public Function OrigemTemporaria(ByVal origem As String) As Boolean
     Dim u As String
@@ -758,6 +783,12 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
         mUltimoAviso = "Cancelado: nada foi gravado (nenhuma opção 1, 2 ou 3 escolhida)."
         Exit Function
     End If
+    If Not emLote Then                                  ' ADR-110: lote sem o outro campo nao ganha limite
+        tmp = NiveisSemOutro(lote, an, modo)
+        If Len(tmp) > 0 Then
+            If Perguntar(an & ": " & TextoSemOutro(lote, modo, tmp), vbExclamation) Then modo = 1
+        End If
+    End If
     ' confirmacao 1: o que muda
     msg = "Aplicar os alvos do laboratório ao lote " & lote & "?" & vbCrLf & vbCrLf & _
           "Analito: " & an & vbCrLf & "Período: " & periodo & " (todos os equipamentos; só resultados ativos)" & vbCrLf & _
@@ -1008,6 +1039,7 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
     Dim modo As Long, msg As String, periodo As String, rec As Long, ideal As Long, aceita As Boolean
     Dim r As String, nOk As Long, nErr As Long, nFora As Long, det As String, bloqTxt As String, tempTxt As String
     Dim visto As Object, grav As Boolean, dentroOp As Boolean, sE As String
+    Dim semOutro() As Boolean, nSem As Long, semTxt As String, tmpS As String, completar As Boolean
     If Not SecaoInstalada() Then AplicarAlvosVarios = "ERRO|secao do ADR-102 nao instalada no Painel": Exit Function
     lote = LoteSecao()
     If Len(lote) = 0 Or UCase$(lote) = "TODOS" Then
@@ -1100,6 +1132,19 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
         mUltimoAviso = "Cancelado: nada foi gravado (nenhuma opção 1, 2 ou 3 escolhida)."
         Exit Function
     End If
+    ' ADR-110: so a Media (ou so o DP) num lote sem o outro campo deixava o Painel sem limites e sem Westgard
+    ReDim semOutro(1 To nA)
+    For i = 1 To nA
+        If estado(i) = "GRAVAVEL" Then
+            tmpS = NiveisSemOutro(lote, nomes(i), modo)
+            If Len(tmpS) > 0 Then
+                semOutro(i) = True
+                nSem = nSem + 1
+                semTxt = semTxt & IIf(Len(semTxt) > 0, ", ", "") & nomes(i) & " (" & tmpS & ")"
+            End If
+        End If
+    Next i
+    If nSem > 0 Then completar = Perguntar(nSem & " analito(s) -- " & TextoSemOutro(lote, modo, semTxt), vbExclamation)
     msg = "Aplicar os alvos do laboratório a VÁRIOS analitos do lote " & lote & "?" & vbCrLf & vbCrLf & _
           "Período (o mesmo para todos): " & periodo & " (todos os equipamentos; só resultados ativos)" & vbCrLf & _
           "Transferir: " & Choose(modo, "Média e DP", "SÓ A MÉDIA (o DP fica como está)", _
@@ -1132,7 +1177,7 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
                 nFora = nFora + 1
                 r = "CANCELADO|temporario"
             Else
-                r = AplicarAlvos(nomes(i), modo, dados, aceita)
+                r = AplicarAlvos(nomes(i), IIf(semOutro(i) And completar, 1, modo), dados, aceita)
                 If Left$(r, 3) = "OK|" Then nOk = nOk + 1 Else nErr = nErr + 1
             End If
         Else
@@ -1155,7 +1200,9 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
     mApp.fim
     dentroOp = False
     msg = "Alvos gravados no lote " & lote & " (" & periodo & "): " & nOk & " analito(s)." & vbCrLf & _
-          "Transferido: " & Choose(modo, "Média e DP", "só a Média", "só o DP") & "." & _
+          "Transferido: " & Choose(modo, "Média e DP", "só a Média", "só o DP") & _
+          IIf(nSem > 0 And completar, " (Média e DP nos " & nSem & " analito(s) que não tinham " & _
+              IIf(modo = 2, "DP", "Média") & ")", "") & "." & _
           IIf(nBloq > 0, vbCrLf & "Fora (nada alterado): " & bloqTxt & ".", "") & _
           IIf(nFora > 0, vbCrLf & "Temporários não confirmados (nada alterado): " & nFora & ".", "") & _
           IIf(nErr > 0, vbCrLf & "Com erro (nada alterado nesses): " & nErr & ". Veja o Audit_Log.", "") & _
