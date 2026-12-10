@@ -83,6 +83,13 @@ class Dialogos:
         return self.vistos
 
 
+def pbkdf2_qa(t, it=1000):
+    """hash no formato do mSenha (iteracoes baixas: so para o QA; o VBA le as iteracoes do proprio hash)"""
+    import os as _os
+    s = _os.urandom(16)
+    return f'pbkdf2_sha256${it}${s.hex()}${hashlib.pbkdf2_hmac("sha256", t.encode("utf-8"), s, it).hex()}'
+
+
 def sha(t):
     return hashlib.sha256(t.encode('latin-1')).hexdigest()
 
@@ -127,13 +134,10 @@ def marca(q):
 
 
 def criar_adm(q):
-    us = q.ws('Usuarios')
+    """ADR-113: ADM de TESTE na tblProfissionais desta copia (o unico cadastro; vem do arquivo central)."""
+    us = q.ws('Profissionais Registrados')
     us.Unprotect(_SENHA_ABAS)
-    i = next(i for i in range(4, 54) if not us.Cells(i, 1).Value)
-    us.Cells(i, 1).Value = 'QA_ADM_LOTES'
-    us.Cells(i, 2).Value = 'QA'
-    us.Cells(i, 3).Value = 'ADM'
-    us.Cells(i, 4).Value = sha(SENHA_ADM)
+    us.ListObjects('tblProfissionais').ListRows.Add().Range.Value = (('QA', 'QA_ADM_LOTES', 'ADMIN', pbkdf2_qa(SENHA_ADM), None, '', 'ATIVO'),)
 
 
 def executar(produto, caminho, saida):
@@ -314,7 +318,7 @@ def executar(produto, caminho, saida):
             {'locked': trav, 'protegida': bool(ws.ProtectContents), 'sombra_oculta': ws.Columns(30).Hidden})
 
         criar_adm(q)
-        q.ws('Usuarios').Protect(_SENHA_ABAS, False, True, True, True)
+        q.ws('Profissionais Registrados').Protect(_SENHA_ABAS, False, True, True, True)
     finally:
         # copia para a reabertura ANTES de fechar sem salvar: o estado (lotes registrados, ADM de teste) vai junto
         copia = caminho.replace('.xlsm', '_reabrir_lotes.xlsm')

@@ -12,6 +12,12 @@ Private m_ready As Boolean
 Private Const PAPEL_ADM As String = "ADM"
 Private Const PAPEL_ANALISTA As String = "ANALISTA"
 Private Const PAPEL_TECNICO As String = "TÉCNICO"
+' ADR-113: colunas da aba Liberacao (por corrida). C:E = INICIADO (nome | data e hora | assinatura), F:H = FINALIZADO,
+' I/J (ocultas) = login de quem assinou (a imagem e refeita por ele).
+Public Const LIB_INI As Long = 3
+Public Const LIB_FIM As Long = 6
+Public Const LIB_LOGIN_INI As Long = 9
+Public Const LIB_LOGIN_FIM As Long = 10
 ' Ancora da sessao EM MEMORIA (03/10/2026): gravada so pelo DoLogin depois da
 ' senha conferida. As celulas currentUser/currentPapel podem ser forcadas por
 ' quem desproteger a aba (a senha esta no VBA); esta variavel, nao. Se o VBA for
@@ -156,18 +162,6 @@ Public Function SHA256Hex(ByVal message As String) As String
     SHA256Hex = res
 End Function
 
-Private Function FindUserRow(ByVal login As String) As Long
-    Dim ws As Worksheet, i As Long
-    Set ws = ThisWorkbook.Sheets("Usuarios")
-    FindUserRow = 0
-    For i = 4 To 53
-        If Trim$(CStr(ws.Cells(i, 1).Value)) <> "" Then
-            If UCase$(Trim$(CStr(ws.Cells(i, 1).Value))) = UCase$(Trim$(login)) Then
-                FindUserRow = i: Exit Function
-            End If
-        End If
-    Next i
-End Function
 
 ' ===================== PAPEIS E SESSAO (ADR-059) =====================
 '
@@ -216,37 +210,21 @@ Public Function PapelDoUsuario(ByVal login As String) As String
     If DadosUsuario(login, nm, pp, hs, cg, cs, asn, org, sit, lin) Then PapelDoUsuario = pp
 End Function
 
-' ADR-084: o login no cadastro central (copia Usuarios_Central, mUsuariosCentral) vale primeiro; o que nao esta la
-' continua na aba Usuarios local -- os acessos que ja existem nao se perdem. origem = "CENTRAL" ou "LOCAL";
-' linhaLocal so na origem LOCAL. Usuario central com SITUACAO diferente de ATIVO volta com papel "" (sem acesso).
-' login volta com a grafia do cadastro.
+' ADR-113: o unico cadastro e a tabela Profissionais Registrados (tblProfissionais, Power Query do arquivo central --
+' mUsuariosCentral). Nao ha mais usuario local. origem = "CENTRAL". Profissional com SITUACAO diferente de ATIVO volta
+' com papel "" (sem acesso). login volta com a grafia do cadastro. linhaLocal fica 0 (mantido na assinatura).
 Private Function DadosUsuario(ByRef login As String, ByRef nome As String, ByRef papel As String, _
                               ByRef hash As String, ByRef cargo As String, ByRef conselho As String, _
                               ByRef assinatura As String, ByRef origem As String, ByRef situacao As String, _
                               ByRef linhaLocal As Long) As Boolean
-    Dim ws As Worksheet, lg As String, pc As String
+    Dim lg As String, pc As String
     lg = Trim$(login)
+    linhaLocal = 0
     If Len(lg) = 0 Then Exit Function
-    If mUsuariosCentral.Buscar(lg, nome, cargo, pc, hash, assinatura, conselho, situacao) Then
-        login = lg
-        origem = "CENTRAL"
-        linhaLocal = 0
-        If UCase$(Trim$(situacao)) = "ATIVO" Then papel = NormalizarPapel(pc) Else papel = ""
-        DadosUsuario = True
-        Exit Function
-    End If
-    linhaLocal = FindUserRow(lg)
-    If linhaLocal = 0 Then Exit Function
-    Set ws = ThisWorkbook.Sheets("Usuarios")
-    login = CStr(ws.Cells(linhaLocal, 1).Value)
-    nome = CStr(ws.Cells(linhaLocal, 2).Value)
-    cargo = CStr(ws.Cells(linhaLocal, 3).Value)
-    papel = NormalizarPapel(cargo)
-    hash = CStr(ws.Cells(linhaLocal, 4).Value)
-    assinatura = ""
-    conselho = ""
-    origem = "LOCAL"
-    situacao = "ATIVO"
+    If Not mUsuariosCentral.Buscar(lg, nome, cargo, pc, hash, assinatura, conselho, situacao) Then Exit Function
+    login = lg
+    origem = "CENTRAL"
+    If UCase$(Trim$(situacao)) = "ATIVO" Then papel = NormalizarPapel(pc) Else papel = ""
     DadosUsuario = True
 End Function
 
@@ -257,46 +235,13 @@ Private Function SenhaConfere(ByVal senha As String, ByVal gravado As String) As
     If Len(senha) = 0 Then Exit Function
     gravado = Trim$(gravado)
     If mSenha.EhHashPbkdf2(gravado) Then
-        SenhaConfere = mSenha.VerificarSenha(senha, gravado)
-    ElseIf Len(gravado) = 64 Then
-        SenhaConfere = (LCase$(gravado) = SHA256Hex(senha))
+        SenhaConfere = mSenha.VerificarSenha(senha, gravado)   ' ADR-113: so PBKDF2 (o central so grava PBKDF2)
     End If
 nao:
 End Function
 
-' ADR-084: login certo de usuario local com o hash antigo -> grava o PBKDF2 no lugar (a senha nao muda para o usuario).
-Private Sub MigrarHashLocal(ByVal r As Long, ByVal senha As String)
-    Dim ws As Worksheet, prot As Boolean
-    On Error GoTo sai
-    Set ws = ThisWorkbook.Sheets("Usuarios")
-    prot = LiberarEscrita(ws)
-    ws.Cells(r, 4).Value = mSenha.GerarHashSenha(senha)
-    RestaurarProtecao ws, prot
-    AuditarSeg "SENHA_MIGRADA_PBKDF2", "", "", "login " & ws.Cells(r, 1).Value & ": hash SHA-256 sem salt trocado por " & _
-               mSenha.PREFIXO & " (" & mSenha.ITERACOES_PADRAO & " iteracoes)"
-    Exit Sub
-sai:
-    On Error Resume Next
-    RestaurarProtecao ws, prot
-End Sub
 
-Private Function ContarAdm() As Long
-    Dim ws As Worksheet, i As Long
-    Set ws = ThisWorkbook.Sheets("Usuarios")
-    For i = 4 To 53
-        If Trim$(CStr(ws.Cells(i, 1).Value)) <> "" Then
-            If NormalizarPapel(CStr(ws.Cells(i, 3).Value)) = PAPEL_ADM Then ContarAdm = ContarAdm + 1
-        End If
-    Next i
-End Function
 
-Private Function PrimeiraLinhaLivre() As Long
-    Dim ws As Worksheet, i As Long
-    Set ws = ThisWorkbook.Sheets("Usuarios")
-    For i = 4 To 53
-        If Trim$(CStr(ws.Cells(i, 1).Value)) = "" Then PrimeiraLinhaLivre = i: Exit Function
-    Next i
-End Function
 
 ' Escreve num nome definido mesmo com a aba protegida (ADR-046): as celulas da
 ' sessao e das mensagens ficam TRAVADAS, e UserInterfaceOnly pode nao estar em
@@ -336,24 +281,26 @@ Public Sub DoLogin()
     On Error GoTo 0
     EscreverNome "loginPass", ""
     EncerrarSessao                       ' nada da sessao anterior sobrevive a uma tentativa
-    ' ADR-084: copia do cadastro central (no maximo 1 leitura a cada 5 min; falha = vale a ultima copia)
-    On Error Resume Next
-    mUsuariosCentral.Sincronizar
-    On Error GoTo 0
+    ' ADR-113: o cadastro vem da tabela Profissionais Registrados (botao ATUALIZAR PROFISSIONAIS); o login nao le o central
     login = u
     If DadosUsuario(login, nome, papel, hash, cargo, conselho, assin, origem, situacao, r) Then
         If p <> "" Then ok = SenhaConfere(p, hash)
     End If
-    If ok And origem = "LOCAL" And Not mSenha.EhHashPbkdf2(hash) Then MigrarHashLocal r, p
     p = ""
     If Not ok Then
-        EscreverNome "loginMsg", "Usuario ou senha invalidos."
+        If mUsuariosCentral.Tabela() Is Nothing Then
+            EscreverNome "loginMsg", "Usuario ou senha invalidos."
+        ElseIf mUsuariosCentral.Tabela().ListRows.Count = 0 Then
+            EscreverNome "loginMsg", "Nenhum profissional registrado: clique em ATUALIZAR PROFISSIONAIS."
+        Else
+            EscreverNome "loginMsg", "Usuario ou senha invalidos. Cadastro novo ou senha trocada? Clique em ATUALIZAR PROFISSIONAIS."
+        End If
         AuditarSeg "LOGIN_FALHOU", "", "", "login informado: " & Left$(u, 60)
         Exit Sub
     End If
     If Len(papel) = 0 Then
         If origem = "CENTRAL" And UCase$(Trim$(situacao)) <> "ATIVO" Then
-            EscreverNome "loginMsg", "Usuario inativo no cadastro central. Procure o administrador."
+            EscreverNome "loginMsg", "Usuario inativo no cadastro de profissionais. Procure o administrador."
             AuditarSeg "LOGIN_FALHOU", "", "", "login " & login & " INATIVO no cadastro central"
         Else
             EscreverNome "loginMsg", "Usuario sem funcao valida (ADM, ANALISTA ou TÉCNICO). Procure o administrador."
@@ -388,81 +335,12 @@ Public Sub DoLogin()
     Application.StatusBar = False
 End Sub
 
+' ADR-113: o cadastro e a troca de senha sao feitos so no arquivo central (QC_INI_cadastrar usuarios.xlsm). Mantido
+' com o mesmo nome para um botao antigo que ainda o chame: so orienta e registra.
 Public Sub CadastrarUsuario()
-    Dim ws As Worksheet, lg As String, nm As String, sN As String, pedido As String
-    Dim ator As String, papelAtor As String, papelAnt As String, papelNovo As String
-    Dim r As Long, novo As Boolean, recusa As String, acao As String
-    Dim prot As Boolean, nE As Long, sE As String
-    Set ws = ThisWorkbook.Sheets("Usuarios")
-    On Error Resume Next
-    lg = Trim$(CStr(ThisWorkbook.Names("cadLogin").RefersToRange.Value))
-    nm = Trim$(CStr(ThisWorkbook.Names("cadNome").RefersToRange.Value))
-    sN = CStr(ThisWorkbook.Names("cadSenha").RefersToRange.Value)
-    pedido = Trim$(CStr(ThisWorkbook.Names("cadPapel").RefersToRange.Value))
-    On Error GoTo 0
-    EscreverNome "cadSenha", ""          ' a senha digitada nunca fica no arquivo, nem na recusa
-
-    ator = UsuarioSistema()
-    papelAtor = PapelDoUsuario(ator)     ' da TABELA, nunca da celula da sessao
-    r = FindUserRow(lg)
-    novo = (r = 0)
-    If Not novo Then papelAnt = NormalizarPapel(CStr(ws.Cells(r, 3).Value))
-    If Len(pedido) = 0 Then
-        papelNovo = IIf(novo, PAPEL_TECNICO, papelAnt)
-    Else
-        papelNovo = NormalizarPapel(pedido)
-    End If
-
-    If papelAtor <> PAPEL_ADM Then
-        recusa = "Somente o ADM cadastra usuarios e define ou redefine senhas (inclusive a propria). Procure o administrador."
-    ElseIf Len(mSessaoLogin) = 0 Or UCase$(mSessaoLogin) <> UCase$(ator) Then
-        recusa = "Sessao invalida: faca login novamente."
-    ElseIf lg = "" Or sN = "" Then
-        recusa = "Preencha login e senha."
-    ElseIf NoCentral(lg) Then
-        recusa = "O login '" & lg & "' é do cadastro central: altere-o no arquivo " & mUsuariosCentral.ARQUIVO_PADRAO & "."
-    ElseIf Len(papelNovo) = 0 Then
-        recusa = "Funcao invalida: use ADM, ANALISTA ou TÉCNICO."
-    ElseIf NivelPapel(papelNovo) > NivelPapel(papelAtor) Then
-        recusa = "Um " & papelAtor & " nao pode conceder a funcao " & papelNovo & "."
-    ElseIf Not novo And papelAnt = PAPEL_ADM And papelNovo <> PAPEL_ADM And ContarAdm() <= 1 Then
-        recusa = "O usuario '" & lg & "' e o unico ADM. Cadastre outro ADM antes de mudar esta funcao."
-    ElseIf novo Then
-        r = PrimeiraLinhaLivre()
-        If r = 0 Then recusa = "A tabela de usuarios esta cheia (50 linhas)."
-    End If
-    If Len(recusa) > 0 Then
-        sN = ""
-        EscreverNome "cadMsg", recusa
-        AuditarSeg "CADASTRO_RECUSADO", papelAnt, papelNovo, "alvo: " & Left$(lg, 60) & " | " & recusa
-        Exit Sub
-    End If
-
-    On Error GoTo restaura
-    prot = LiberarEscrita(ws)
-    ws.Cells(r, 1).Value = lg
-    If novo Or Len(nm) > 0 Then ws.Cells(r, 2).Value = nm
-    ws.Cells(r, 3).Value = papelNovo
-    ws.Cells(r, 4).Value = mSenha.GerarHashSenha(sN)        ' ADR-084: PBKDF2 com salt (era SHA-256 sem salt)
-restaura:
-    nE = Err.Number: sE = Err.Description
-    RestaurarProtecao ws, prot
-    On Error GoTo 0
-    sN = ""
-    If nE <> 0 Then
-        EscreverNome "cadMsg", "Erro ao salvar o usuario: " & sE
-        AuditarSeg "CADASTRO_RECUSADO", papelAnt, papelNovo, "alvo: " & Left$(lg, 60) & " | erro " & nE & ": " & sE
-        Exit Sub
-    End If
-    If novo Then
-        acao = "USUARIO_CRIADO"
-    ElseIf UCase$(lg) = UCase$(ator) Then
-        acao = "SENHA_PROPRIA_ALTERADA"
-    Else
-        acao = "USUARIO_ALTERADO"
-    End If
-    EscreverNome "cadMsg", "Usuario '" & lg & "' salvo (" & papelNovo & ")."
-    AuditarSeg acao, papelAnt, papelNovo, "alvo: " & lg
+    AuditarSeg "CADASTRO_RECUSADO", "", "", "cadastro local desativado (ADR-113): use o arquivo " & mUsuariosCentral.ARQUIVO_PADRAO
+    MsgBox "O cadastro de profissionais e a troca de senha são feitos no arquivo " & mUsuariosCentral.ARQUIVO_PADRAO & _
+           "." & vbCrLf & vbCrLf & "Depois, clique em ATUALIZAR PROFISSIONAIS.", vbInformation, "Profissionais"
 End Sub
 
 ' ADR-084: a identidade vem do cadastro (central ou local) da credencial conferida -- ninguem digita nome nem
@@ -479,9 +357,8 @@ Public Function AssinarCom(ByVal tcell As Range, ByVal login As String, ByVal se
                            Optional ByVal celTexto As Range = Nothing, Optional ByVal chave As String = "") As String
     Dim r As Long, papel As String, ws As Worksheet, nome As String, hash As String, cargo As String
     Dim conselho As String, assin As String, origem As String, situacao As String, ident As String, quando As String
-    Dim imagem As String
+    Dim imagem As String, agora As Date, wsA As Worksheet
     On Error Resume Next
-    Set ws = ThisWorkbook.Sheets("Usuarios")
     If Not DadosUsuario(login, nome, papel, hash, cargo, conselho, assin, origem, situacao, r) Then
         AssinarCom = "Usuario nao encontrado."
         AuditarSeg "ASSINATURA_RECUSADA", "", "", tipo & " | login informado: " & Left$(login, 60) & " | " & AssinarCom
@@ -502,24 +379,33 @@ Public Function AssinarCom(ByVal tcell As Range, ByVal login As String, ByVal se
         AuditarSeg "ASSINATURA_RECUSADA", "", papel, tipo & " | login " & login & " | " & AssinarCom
         Exit Function
     End If
-    quando = Format(Now, "dd/mm/yyyy hh:nn:ss")
+    agora = Now
+    quando = Format(agora, "dd/mm/yyyy hh:nn:ss")
     ident = IdentificacaoProfissional(nome, cargo, conselho, login)
-    If origem = "LOCAL" Then
-        CarimbarRubrica ws, r, tcell
-        imagem = "rubrica da aba Usuarios"
+    Set wsA = tcell.Worksheet
+    If wsA.Name = "Liberação" Then
+        ' ADR-113: por corrida -- INICIADO (1a analise) em C:E, FINALIZADO (quem libera oficialmente) em F:H:
+        ' nome completo | data e hora | assinatura (imagem do cadastro); login guardado em I/J (ocultas)
+        Dim c0 As Long, prot As Boolean
+        c0 = IIf(UCase$(tipo) = "FINALIZADO", LIB_FIM, LIB_INI)
+        prot = LiberarEscrita(wsA)
+        wsA.Cells(tcell.Row, c0).Value = nome
+        wsA.Cells(tcell.Row, c0 + 1).Value = agora
+        wsA.Cells(tcell.Row, c0 + 1).NumberFormat = "dd/mm/yyyy hh:mm:ss"
+        wsA.Cells(tcell.Row, IIf(c0 = LIB_INI, LIB_LOGIN_INI, LIB_LOGIN_FIM)).Value = login
+        imagem = ColarAssinatura(wsA.Cells(tcell.Row, c0 + 2), login)
+        RestaurarProtecao wsA, prot
     Else
-        imagem = mUsuariosCentral.ArquivoAssinatura(assin)
-        CarimbarTexto tcell
-        If Len(imagem) = 0 Then imagem = IIf(Len(assin) > 0, "imagem nao encontrada: " & assin, "sem imagem cadastrada")
+        ' Registros (ADR-085): texto da identidade em celTexto, imagem na celula assinada
+        If celTexto Is Nothing Then Set celTexto = tcell.Offset(0, 1)
+        If Len(chave) > 0 Then
+            celTexto.Value = ident & " · " & quando & " · " & chave
+        Else
+            celTexto.Value = ident & " · " & quando
+        End If
+        celTexto.WrapText = True
+        imagem = ColarAssinatura(tcell, login)
     End If
-    If celTexto Is Nothing Then Set celTexto = tcell.Offset(0, 1)
-    If Len(chave) > 0 Then
-        celTexto.Value = ident & " · " & quando & " · " & chave
-    Else
-        celTexto.Value = ident & " · " & quando
-    End If
-    celTexto.WrapText = True
-    RedesenharAssinaturas tcell.Worksheet
     ' quem assinou pode nao ser quem esta logado (assinatura pede login e senha
     ' proprios): o signatario vai no detalhe, a sessao fica no usuario do evento
     AuditarSeg "ASSINATURA_" & UCase$(tipo), "", papel, "signatario: " & ident & " | " & quando & " | " & _
@@ -541,84 +427,83 @@ Public Function IdentificacaoProfissional(ByVal nome As String, ByVal cargo As S
     IdentificacaoProfissional = s & sep & "login " & login
 End Function
 
-' Celula da assinatura de um usuario do cadastro central: texto curto (a imagem, quando houver, fica por cima).
-Private Sub CarimbarTexto(ByVal tcell As Range)
-    On Error Resume Next
-    tcell.Value = ChrW$(10003) & " Assinado eletronicamente"
-    tcell.Locked = True
-End Sub
 
-' ADR-084: as imagens de assinatura da aba Liberação sao refeitas a partir do TEXTO de cada linha ("... login X ·
-' data"): a imagem e sempre a do login gravado naquela linha -- nunca sobra imagem de outra linha nem de outro lote
-' (a LiberStore guarda so valores). Chamada depois de assinar e na troca do lote em uso (mLotes). Sem imagem ou
-' arquivo ausente: so o texto. Nunca levanta erro.
+' ADR-113: a imagem da assinatura e a da celula ASSINATURA do profissional (tblProfissionais), colada DENTRO da celula
+' assinada. As vistas guardam so valores (LiberStore), entao a imagem e refeita pelo login de cada linha: Liberacao
+' (login em I/J, imagem em E/H) e Registros (login no texto da coluna H, imagem em I). Sem imagem no cadastro: o texto
+' "Assinado eletronicamente". Chamada depois de assinar, na troca do lote em uso e quando as linhas mudam de lugar.
+' Nunca levanta erro.
 Public Sub RedesenharAssinaturas(Optional ByVal ws As Worksheet = Nothing)
-    Dim sh As Shape, r As Long, c As Variant, txt As String, lg As String, p As Long, q As Long, arq As String
-    Dim cel As Range, prot As Boolean, nm As String, cg As String, pp As String, hs As String, asn As String
-    Dim cs As String, st As String, fig As Shape, escala As Double, pares As Variant, r0 As Long, r1 As Long
+    Dim sh As Shape, r As Long, r0 As Long, r1 As Long, prot As Boolean, lg As String, txt As String, p As Long, q As Long
+    Dim pares As Variant, c As Variant
     On Error Resume Next
     If ws Is Nothing Then Set ws = ThisWorkbook.Worksheets("Liberação")
     If ws Is Nothing Then Exit Sub
     prot = LiberarEscrita(ws)
-    For Each sh In ws.Shapes
+    For Each sh In ws.Shapes                               ' imagens flutuantes do ADR-084 (antigas)
         If Left$(sh.Name, 8) = "qcAssin_" Then sh.Delete
     Next sh
-    ' ADR-085: na aba Registros a imagem fica em I (Assinatura) e o texto em H (Responsavel)
-    If ws.Name = "Registros" Then pares = Array(Array(9, 8)) Else pares = Array(Array(3, 4), Array(5, 6))
     r0 = 4: r1 = 203
-    If ws.Name = "Registros" And Not mCalibracao.TabelaRegistros() Is Nothing Then   ' ADR-087: a tabela cresce
-        r0 = mCalibracao.TabelaRegistros().HeaderRowRange.Row + 1
-        r1 = r0 + mCalibracao.TabelaRegistros().ListRows.Count - 1
-    End If
-    For r = r0 To r1
-        ' ADR-087: linha escondida pelo filtro da vista (altura 0) fica sem imagem -- a figura sairia do tamanho original
-        ' por cima da proxima linha visivel. O filtro redesenha a cada mudanca da vista (AplicarFiltrosRegistros)
-        If ws.Rows(r).Hidden Then GoTo proxima
-        For Each c In pares                            ' Liberacao: C = INICIADO, E = FINALIZADO; texto em D / F
-            txt = CStr(ws.Cells(r, c(1)).Value)
+    If ws.Name = "Registros" Then
+        If Not mCalibracao.TabelaRegistros() Is Nothing Then   ' ADR-087: a tabela cresce
+            r0 = mCalibracao.TabelaRegistros().HeaderRowRange.Row + 1
+            r1 = r0 + mCalibracao.TabelaRegistros().ListRows.Count - 1
+        End If
+        For r = r0 To r1
+            txt = CStr(ws.Cells(r, 8).Value)
             p = InStrRev(txt, "login ")
-            If p > 0 And Left$(CStr(ws.Cells(r, c(0)).Value), 1) = ChrW$(10003) Then
+            If p > 0 Then
                 lg = Mid$(txt, p + 6)
                 q = InStr(lg, " ")
                 If q > 0 Then lg = Left$(lg, q - 1)
-                arq = ""
-                If mUsuariosCentral.Buscar(lg, nm, cg, pp, hs, asn, cs, st) Then arq = mUsuariosCentral.ArquivoAssinatura(asn)
-                If Len(arq) > 0 Then
-                    Set cel = ws.Cells(r, c(0))
-                    Set fig = ws.Shapes.AddPicture(arq, False, True, cel.Left + 1, cel.Top + 1, -1, -1)
-                    If Not fig Is Nothing Then
-                        fig.LockAspectRatio = msoTrue
-                        escala = (cel.Height - 2) / fig.Height
-                        If fig.Width * escala > cel.Width - 2 Then escala = (cel.Width - 2) / fig.Width
-                        fig.Height = fig.Height * escala
-                        fig.Name = "qcAssin_" & cel.Address(False, False)
-                        fig.Placement = xlMoveAndSize
-                        fig.AlternativeText = "Assinatura de " & lg
-                    End If
-                    Set fig = Nothing
-                End If
+                If Not TemImagem(ws.Cells(r, 9)) Then ColarAssinatura ws.Cells(r, 9), lg
             End If
-        Next c
-proxima:
-    Next r
+        Next r
+    Else
+        pares = Array(Array(LIB_INI + 2, LIB_LOGIN_INI), Array(LIB_FIM + 2, LIB_LOGIN_FIM))
+        For r = r0 To r1
+            For Each c In pares
+                lg = Trim$(CStr(ws.Cells(r, c(1)).Value))
+                If Len(lg) > 0 Then
+                    If Not TemImagem(ws.Cells(r, c(0))) Then ColarAssinatura ws.Cells(r, c(0)), lg
+                End If
+            Next c
+        Next r
+    End If
     RestaurarProtecao ws, prot
 End Sub
 
-Private Function NoCentral(ByVal login As String) As Boolean
-    Dim nm As String, cg As String, pp As String, hs As String, asn As String, cs As String, st As String
-    NoCentral = mUsuariosCentral.Buscar(login, nm, cg, pp, hs, asn, cs, st)
+' A celula ja tem a imagem dentro dela (nao recola: a imagem fica a da hora da assinatura e o filtro nao fica lento).
+Private Function TemImagem(ByVal cel As Range) As Boolean
+    Dim o As Object
+    On Error Resume Next
+    Set o = cel
+    TemImagem = CBool(o.HasRichDataType)
 End Function
 
-Private Sub CarimbarRubrica(ByVal ws As Worksheet, ByVal userRow As Long, ByVal tcell As Range)
-    ' rubrica = conteudo da coluna E do usuario (PROCV login->E): texto OU Imagem na Celula (365)
-    On Error Resume Next
+' Cola na celula a assinatura (imagem dentro da celula) do login, copiada da tblProfissionais. Sem imagem: o texto
+' "Assinado eletronicamente". Devolve o que foi usado (para o Audit_Log). A aba ja vem liberada para escrita.
+Private Function ColarAssinatura(ByVal cel As Range, ByVal login As String) As String
+    Dim src As Range
+    On Error Resume Next                                  ' (sem GoTo: erro dentro de um tratador ativo nao seria tratado)
+    Set src = mUsuariosCentral.CelulaAssinatura(login)
+    If Not src Is Nothing Then
+        Err.Clear
+        src.Copy cel
+        If Err.Number = 0 Then
+            Application.CutCopyMode = False
+            cel.Locked = True
+            ColarAssinatura = "imagem do cadastro"
+            Exit Function
+        End If
+    End If
     Application.CutCopyMode = False
-    tcell.Parent.Activate
-    ws.Cells(userRow, 5).Copy
-    tcell.PasteSpecial -4104   ' xlPasteAll
-    Application.CutCopyMode = False
-    tcell.Locked = True
-End Sub
+    cel.Value = ChrW$(10003) & " Assinado eletronicamente"
+    cel.Locked = True
+    ColarAssinatura = "sem imagem cadastrada"
+End Function
+
+
 
 Public Sub Assinar(ByVal tcell As Range, ByVal tipo As String)
     Dim u$, p$, res$
@@ -689,7 +574,7 @@ Public Sub UnlockApp()
         Select Case ws.Name
             Case SHEET_LOGIN
                 ws.Visible = xlSheetVeryHidden
-            Case "Calc", "LiberStore", "RegistrosStore", "Cfg_Integracao", "Usuarios_Central", _
+            Case "Calc", "LiberStore", "RegistrosStore", "Cfg_Integracao", _
                  "RefBulaStore", "RefBulaObs", "RefBulaParecer"   ' ADR-073: LotesStore visivel a todos (historico de limites, protegida); ADR-102: abas de referencia ocultas
                 ws.Visible = IIf(isAdm, xlSheetVisible, xlSheetVeryHidden)
             Case Else

@@ -89,7 +89,7 @@ def executar(produto, caminho, saida):
         a0 = aud0()
         atualizar()
         lib1 = lib_ler(q)
-        h2 = txt(q.ws('Liberação').Range('H2').Value)
+        h2 = txt(q.ws('Liberação').Range('L2').Value)
         jx, ju = onde(lib1, rx), onde(lib1, rult)
         ac1 = acoes_desde(a0)
         n_orf = ac1.count('LIBERACAO_ASSINATURA_SEM_CORRIDA')

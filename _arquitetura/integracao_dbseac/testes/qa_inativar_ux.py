@@ -81,6 +81,13 @@ def num_pt(t):
         return None
 
 
+def pbkdf2_qa(t, it=1000):
+    """hash no formato do mSenha (iteracoes baixas: so para o QA; o VBA le as iteracoes do proprio hash)"""
+    import os as _os
+    s = _os.urandom(16)
+    return f'pbkdf2_sha256${it}${s.hex()}${hashlib.pbkdf2_hmac("sha256", t.encode("utf-8"), s, it).hex()}'
+
+
 def sha(t):
     return hashlib.sha256(t.encode('latin-1')).hexdigest()
 
@@ -228,15 +235,17 @@ def x_do_id(por_run, t, idf):
 
 # ---------------------------------------------------------------- sessao / configuracao
 def criar_usuario(q, login, papel):
-    us = q.ws('Usuarios')
+    """ADR-113: profissional de TESTE na tblProfissionais desta copia (o unico cadastro; vem do arquivo central)."""
+    cargo = {'ADM': 'ADMIN', 'ANALISTA': 'Analista de Laboratório', 'TÉCNICO': 'Técnico de Laboratório'}[papel]
+    us = q.ws('Profissionais Registrados')
     us.Unprotect(ii.SENHA)
-    i = next((i for i in range(4, 54) if str(us.Cells(i, 1).Value or '').strip().upper() == login.upper()), None)
-    if i is None:
-        i = next(i for i in range(4, 54) if not us.Cells(i, 1).Value)
-    us.Cells(i, 1).Value = login
-    us.Cells(i, 2).Value = 'QA ADR-081'
-    us.Cells(i, 3).Value = papel
-    us.Cells(i, 4).Value = sha(SENHA_QA)
+    lo = us.ListObjects('tblProfissionais')
+    linha = (('QA ADR-081', login, cargo, pbkdf2_qa(SENHA_QA), None, '', 'ATIVO'),)
+    for i in range(1, lo.ListRows.Count + 1):
+        if str(lo.DataBodyRange.Cells(i, 2).Value or '').strip().upper() == login.upper():
+            lo.ListRows(i).Range.Value = linha
+            return
+    lo.ListRows.Add().Range.Value = linha
 
 
 def fazer_login(q, login):

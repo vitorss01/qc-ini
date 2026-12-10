@@ -184,6 +184,7 @@ def main(produto, caminho, salvar=True):
         wb = ex.abrir(caminho)
         if wb.ReadOnly:
             raise SystemExit(f'arquivo aberto SOMENTE LEITURA (outra instancia o segura): {caminho}')
+        a113 = 'Profissionais Registrados' in [w.Name for w in wb.Worksheets]    # ADR-113: Usuarios e Usuarios_Central sairam
         estrutura = bool(wb.ProtectStructure)
         foto = foto_protecao(wb)
         ii.desproteger_tudo(wb)
@@ -199,7 +200,8 @@ def main(produto, caminho, salvar=True):
         log('3. Registros: K "ID do resultado", L "Equipamento", regView B4:L203, regID, regEquip; RegistrosStore J1/K1')
         cols = calc(wb)
         log(f'4. Calc: icone de calibracao com equipamento nas colunas {[a78.col(k) for k in cols]}')
-        usuarios_central(wb)
+        if not a113:
+            usuarios_central(wb)
         log('4b. Usuarios_Central (oculta), Cfg CAMINHO_USUARIOS, rótulos da aba Usuarios (PBKDF2)')
         a78.MUDANCAS.clear()
         a78.painel(wb, a78.mapa(wb, nlv), nlv)
@@ -215,9 +217,10 @@ def main(produto, caminho, salvar=True):
         log(f'   fumaca: status {st}')
         log(f'MUDANCAS {len(MUDANCAS)}' + (': ' + '; '.join(MUDANCAS[:14]) if MUDANCAS else ''))
         devolver_protecao(wb, foto)
-        uc = wb.Worksheets('Usuarios_Central')
-        if not uc.ProtectContents:
-            uc.Protect(ii.SENHA, True, True, True)      # aba tecnica: so o VBA grava (LiberarEscrita)
+        if not a113:
+            uc = wb.Worksheets('Usuarios_Central')
+            if not uc.ProtectContents:
+                uc.Protect(ii.SENHA, True, True, True)      # aba tecnica: so o VBA grava (LiberarEscrita)
         if estrutura:
             wb.Protect(ii.SENHA, True, False)
         if salvar:

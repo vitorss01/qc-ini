@@ -1,0 +1,39 @@
+Option Explicit
+' ============================================================================
+'  frmRedefinirSenha -- ADR-113: o profissional define a senha nova, sem a antiga, com a redefinicao liberada pelo
+'  ADMIN (mCadastro.RedefinirSenhaLiberada). A janela fica aberta para o proximo profissional.
+' ============================================================================
+
+Private Sub UserForm_Initialize()
+    lblMsg.Caption = "Liberado por " & mCadastro.AdminQueLiberou() & ". Senha: mínimo 8 caracteres, com letras e números."
+End Sub
+
+Private Sub btnSalvar_Click()
+    Dim r As String, lg As String
+    r = mCadastro.RedefinirSenhaLiberada(txtLogin.Value, txtSenha.Value, txtConfirma.Value)
+    LimparSenhas
+    If Left$(r, 3) = "OK|" Then
+        lg = Mid$(r, 4)
+        txtLogin.Value = ""
+        lblMsg.Caption = "Senha de " & lg & " redefinida. Próximo profissional: digite o login."
+        MsgBox "Senha de " & lg & " redefinida." & vbCrLf & vbCrLf & _
+               "Os QCs passam a aceitar a senha nova na próxima atualização dos profissionais.", vbInformation, "Redefinir senha"
+    Else
+        lblMsg.Caption = Mid$(r, 6)
+        MsgBox Mid$(r, 6), vbExclamation, "Redefinir senha"
+    End If
+End Sub
+
+Private Sub btnCancelar_Click()
+    LimparSenhas
+    Me.Hide
+End Sub
+
+Private Sub LimparSenhas()
+    txtSenha.Value = ""
+    txtConfirma.Value = ""
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    LimparSenhas
+End Sub

@@ -1,0 +1,43 @@
+Option Explicit
+' ============================================================================
+'  frmAdmDesbloquear -- ADR-113: o ADMIN libera a redefinicao de senha (mCadastro.DesbloquearAdm).
+'  Criado pelo instalador (instalar_cadastro_central.py). Campos de senha limpos depois de qualquer tentativa.
+' ============================================================================
+
+Private Sub UserForm_Initialize()
+    If mCadastro.RedefinicaoLiberada() Then
+        lblMsg.Caption = "Já liberada por " & mCadastro.AdminQueLiberou() & "."
+    Else
+        lblMsg.Caption = "Confirmar a senha: só no primeiro acesso (ADMIN ainda sem senha)."
+    End If
+End Sub
+
+Private Sub btnSalvar_Click()
+    Dim r As String
+    r = mCadastro.DesbloquearAdm(txtAdmLogin.Value, txtAdmSenha.Value, txtConfirma.Value)
+    LimparSenhas
+    If Left$(r, 3) = "OK|" Then
+        MsgBox IIf(InStr(r, "|PRIMEIRO|") > 0, "Senha do administrador definida." & vbCrLf & vbCrLf, "") & _
+               "Redefinição de senha LIBERADA." & vbCrLf & vbCrLf & _
+               "Cada profissional clica em REDEFINIR SENHA, digita o próprio login e a senha nova." & vbCrLf & _
+               "Ao terminar, clique em BLOQUEAR (fechar o arquivo também bloqueia).", vbInformation, "Redefinir senha"
+        Me.Hide
+    Else
+        lblMsg.Caption = Mid$(r, 6)
+        MsgBox Mid$(r, 6), vbExclamation, "Redefinir senha"
+    End If
+End Sub
+
+Private Sub btnCancelar_Click()
+    LimparSenhas
+    Me.Hide
+End Sub
+
+Private Sub LimparSenhas()
+    txtAdmSenha.Value = ""
+    txtConfirma.Value = ""
+End Sub
+
+Private Sub UserForm_QueryClose(Cancel As Integer, CloseMode As Integer)
+    LimparSenhas
+End Sub

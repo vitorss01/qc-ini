@@ -35,6 +35,7 @@ Option Explicit
 ' ============================================================================
 Private Const CAP_ANALITOS As Long = 40
 Private Const NLB_LIBER As Long = 200
+Private Const LIB_AVISO As String = "L2"     ' ADR-113: o aviso da lista de corridas (era H2) -- C:J sao as assinaturas
 Private Const LS_ABA As String = "LotesStore"
 Private Const LS_R0 As Long = 2
 Private Const LS_CAPLINHAS As Long = 4000     ' 100 lotes x 40 analitos (nomes ls*)
@@ -784,14 +785,22 @@ Private Sub SalvarViewNoBloco(ByVal iBloco As Long)
     Dim stL As Worksheet, rb0 As Long, srcL As Range
     Set stL = ThisWorkbook.Sheets("LiberStore")
     rb0 = 2 + (iBloco - 1) * NLB_LIBER
-    Set srcL = ThisWorkbook.Names("libView").RefersToRange          ' C4:F203 (200 x 4)
+    Set srcL = ThisWorkbook.Names("libView").RefersToRange          ' ADR-113: C4:J203 (200 x 8); antes C4:F203
     ' A-01 (24/11/2026): sem UserInterfaceOnly na sessao (automacao, BeforeSave) a gravacao falhava calada e a troca
     ' de lote apagava as assinaturas -- libera e restaura como pede o ADR-046
     Dim protL As Boolean
     protL = mSeguranca.LiberarEscritaRapida(stL)
-    stL.Range(stL.Cells(rb0, 1), stL.Cells(rb0 + NLB_LIBER - 1, 4)).Value = srcL.Value
-    ' 23/11/2026: o RUN de cada linha vai junto (coluna E), para a assinatura voltar ao lado do MESMO RUN
-    stL.Range(stL.Cells(rb0, 5), stL.Cells(rb0 + NLB_LIBER - 1, 5)).Value = _
+    ' ADR-113: a assinatura e imagem dentro da celula (valor = erro): guarda vazio -- a imagem e refeita pelo login (I/J)
+    Dim vL As Variant, iL As Long, jL As Long
+    vL = srcL.Value
+    For iL = 1 To UBound(vL, 1)
+        For jL = 1 To UBound(vL, 2)
+            If IsError(vL(iL, jL)) Then vL(iL, jL) = ""
+        Next jL
+    Next iL
+    stL.Range(stL.Cells(rb0, 1), stL.Cells(rb0 + NLB_LIBER - 1, srcL.Columns.Count)).Value = vL
+    ' 23/11/2026: o RUN de cada linha vai junto (coluna depois da vista), para a assinatura voltar ao lado do MESMO RUN
+    stL.Range(stL.Cells(rb0, srcL.Columns.Count + 1), stL.Cells(rb0 + NLB_LIBER - 1, srcL.Columns.Count + 1)).Value = _
         srcL.Worksheet.Range(srcL.Worksheet.Cells(srcL.Row, 1), srcL.Worksheet.Cells(srcL.Row + NLB_LIBER - 1, 1)).Value
     mSeguranca.RestaurarProtecao stL, protL
     ' ADR-087: a aba Registros virou a tabela unica tblRegistros (todos os lotes) -- a RegistrosStore fica como arquivo
@@ -819,10 +828,10 @@ Private Sub CarregarBlocoNaView(ByVal iBloco As Long)
     ' A-01 (24/11/2026): a aba Liberacao pode estar protegida sem UserInterfaceOnly (ADR-046)
     Dim protV As Boolean
     protV = mSeguranca.LiberarEscritaRapida(dstL.Worksheet)
-    dstL.Value = stL.Range(stL.Cells(rb0, 1), stL.Cells(rb0 + NLB_LIBER - 1, 4)).Value
+    dstL.Value = stL.Range(stL.Cells(rb0, 1), stL.Cells(rb0 + NLB_LIBER - 1, dstL.Columns.Count)).Value   ' ADR-113
     ' 23/11/2026: os RUNs com que as assinaturas foram gravadas (vazio em bloco antigo = alinhamento por posicao)
     dstL.Worksheet.Range(dstL.Worksheet.Cells(dstL.Row, 1), dstL.Worksheet.Cells(dstL.Row + NLB_LIBER - 1, 1)).Value = _
-        stL.Range(stL.Cells(rb0, 5), stL.Cells(rb0 + NLB_LIBER - 1, 5)).Value
+        stL.Range(stL.Cells(rb0, dstL.Columns.Count + 1), stL.Cells(rb0 + NLB_LIBER - 1, dstL.Columns.Count + 1)).Value
     mSeguranca.RestaurarProtecao dstL.Worksheet, protV
     ' ADR-087: tabela unica -- a vista so passa a filtrar o lote que entrou
     If Not mCalibracao.TabelaRegistros() Is Nothing Then Exit Sub
@@ -893,12 +902,28 @@ End Sub
 ' RUN vizinho (qa_fluxo_manual F05e). Assinatura cujo RUN saiu da lista nao se perde: vai para o fim, com aviso.
 ' Chamada por mBanco.AtualizarFlagsBanco (toda gravacao/exclusao no banco),
 ' por TrocarLote e na instalacao.
+' ADR-113: a imagem da assinatura dentro da celula chega como valor de erro em .Value (CStr dele = erro 13). Vira ""
+' -- a imagem e refeita pelo login (mSeguranca.RedesenharAssinaturas).
+Private Sub SemErro(ByRef v As Variant)
+    Dim i As Long, j As Long
+    If Not IsArray(v) Then
+        If IsError(v) Then v = ""
+        Exit Sub
+    End If
+    For i = LBound(v, 1) To UBound(v, 1)
+        For j = LBound(v, 2) To UBound(v, 2)
+            If IsError(v(i, j)) Then v(i, j) = ""
+        Next j
+    Next i
+End Sub
+
 Public Sub AtualizarListaLiberacao(Optional ByVal dados As Variant)
     Dim ws As Worksheet, lote As String, i As Long, n As Long, cod As String
     Dim d As Object, r As Long, dt As Variant, k As Variant, runs() As Long
-    Dim a As Long, b As Long, tmp As Long, out() As Variant, prot As Boolean
+    Dim a As Long, b As Long, tmp As Long, out() As Variant, prot As Boolean, NCL As Long
     On Error GoTo fim
     Set ws = ThisWorkbook.Sheets("Liberação")
+    NCL = ThisWorkbook.Names("libView").RefersToRange.Columns.Count     ' ADR-113: 8 (C:J); antes 4 (C:F)
     lote = LoteAtivoCore()
     If IsMissing(dados) Then dados = CarregarDB()
     Dim eqF As String
@@ -950,10 +975,11 @@ Public Sub AtualizarListaLiberacao(Optional ByVal dados As Variant)
         Dim assin As Object, vA As Variant, vCF As Variant, aa As Long, jj As Long, resto As Long, sel() As Long, m As Long
         Set assin = CreateObject("Scripting.Dictionary")
         vA = ws.Range(ws.Cells(4, 1), ws.Cells(3 + NLB_LIBER, 1)).Value
-        vCF = ws.Range(ws.Cells(4, 3), ws.Cells(3 + NLB_LIBER, 6)).Value
+        vCF = ws.Range(ws.Cells(4, 3), ws.Cells(3 + NLB_LIBER, 2 + NCL)).Value
+        SemErro vCF                                     ' ADR-113: imagem na celula = valor de erro
         For aa = 1 To NLB_LIBER
             If Len(Trim$(CStr(vA(aa, 1)))) > 0 Then
-                For jj = 1 To 4
+                For jj = 1 To NCL
                     If Len(Trim$(CStr(vCF(aa, jj)))) > 0 Then
                         assin(CLng(Val(vA(aa, 1)))) = 1
                         Exit For
@@ -991,14 +1017,15 @@ Public Sub AtualizarListaLiberacao(Optional ByVal dados As Variant)
     Dim velhoA As Variant, velhoCF As Variant, novoCF() As Variant, porRun As Object, j As Long, kR As Variant
     Dim temAss As Boolean, orfas As String, nOrf As Long, mudou As Boolean, livre As Long
     velhoA = ws.Range(ws.Cells(4, 1), ws.Cells(3 + NLB_LIBER, 1)).Value
-    velhoCF = ws.Range(ws.Cells(4, 3), ws.Cells(3 + NLB_LIBER, 6)).Value
+    velhoCF = ws.Range(ws.Cells(4, 3), ws.Cells(3 + NLB_LIBER, 2 + NCL)).Value
+    SemErro velhoCF
     Dim velhoB As Variant, nOrfNova As Long
     velhoB = ws.Range(ws.Cells(4, 2), ws.Cells(3 + NLB_LIBER, 2)).Value
-    ReDim novoCF(1 To NLB_LIBER, 1 To 4)
+    ReDim novoCF(1 To NLB_LIBER, 1 To NCL)
     Set porRun = CreateObject("Scripting.Dictionary")
     For a = 1 To NLB_LIBER
         temAss = False
-        For j = 1 To 4
+        For j = 1 To NCL
             If Len(Trim$(CStr(velhoCF(a, j)))) > 0 Then temAss = True
         Next j
         If temAss Then
@@ -1006,14 +1033,14 @@ Public Sub AtualizarListaLiberacao(Optional ByVal dados As Variant)
                 kR = CLng(Val(velhoA(a, 1)))
                 If Not porRun.Exists(kR) Then porRun.Add kR, a
             Else
-                For j = 1 To 4: novoCF(a, j) = velhoCF(a, j): Next j
+                For j = 1 To NCL: novoCF(a, j) = velhoCF(a, j): Next j
             End If
         End If
     Next a
     For a = 1 To n
         kR = CLng(out(a, 1))
         If porRun.Exists(kR) Then
-            For j = 1 To 4: novoCF(a, j) = velhoCF(porRun(kR), j): Next j
+            For j = 1 To NCL: novoCF(a, j) = velhoCF(porRun(kR), j): Next j
             If porRun(kR) <> a Then mudou = True
             porRun.Remove kR
         End If
@@ -1027,24 +1054,26 @@ Public Sub AtualizarListaLiberacao(Optional ByVal dados As Variant)
         If livre > NLB_LIBER Then Exit For
         ws.Cells(3 + livre, 1).Value = kR
         ws.Cells(3 + livre, 2).Value = "(sem resultado ativo)"
-        For j = 1 To 4: novoCF(livre, j) = velhoCF(porRun(kR), j): Next j
+        For j = 1 To NCL: novoCF(livre, j) = velhoCF(porRun(kR), j): Next j
         orfas = orfas & IIf(Len(orfas) > 0, ", ", "") & kR
         nOrf = nOrf + 1
         If CStr(velhoB(porRun(kR), 1)) <> "(sem resultado ativo)" Then nOrfNova = nOrfNova + 1   ' trilha so na 1a vez
         mudou = True
     Next kR
-    ws.Range(ws.Cells(4, 3), ws.Cells(3 + NLB_LIBER, 6)).Value = novoCF
+    ' ADR-113: so regrava as assinaturas quando alguma mudou de linha -- a imagem dentro da celula vira erro ao passar
+    ' por .Value e e refeita pelo login (RedesenharAssinaturas, abaixo)
+    If mudou Then ws.Range(ws.Cells(4, 3), ws.Cells(3 + NLB_LIBER, 2 + NCL)).Value = novoCF
     ' ADR-053: a lista cabe 200 corridas. Passando disso, DIZER -- antes o lote
     ' longo simplesmente nao mostrava as corridas novas para assinar.
     If nTodasLib > NLB_LIBER Then
-        ws.Range("H2").Value = ChrW(9888) & " O lote " & lote & " tem " & nTodasLib & _
+        ws.Range(LIB_AVISO).Value = ChrW(9888) & " O lote " & lote & " tem " & nTodasLib & _
             " corridas; esta lista mostra as " & NLB_LIBER & " primeiras. Assine e arquive " & _
             "antes de continuar, ou troque de lote."
     Else
-        ws.Range("H2").Value = ""
+        ws.Range(LIB_AVISO).Value = ""
     End If
     If nOrf > 0 Then
-        ws.Range("H2").Value = Trim$(ws.Range("H2").Value & " " & ChrW(9888) & " Assinatura de corrida que saiu da " & _
+        ws.Range(LIB_AVISO).Value = Trim$(ws.Range(LIB_AVISO).Value & " " & ChrW(9888) & " Assinatura de corrida que saiu da " & _
             "lista (sem resultado ativo): RUN " & orfas & " -- mantida no fim da lista.")
         If nOrfNova > 0 Then mAuditoria.Auditar mAuditoria.CAT_CONFIG, "LIBERACAO_ASSINATURA_SEM_CORRIDA", "mLotes", 0, Empty, "", lote, 0, "", _
             "", "", "", "", "", "RUN " & orfas & ": a corrida assinada nao tem mais resultado ativo do lote em uso"

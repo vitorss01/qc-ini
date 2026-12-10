@@ -50,6 +50,7 @@ import time
 AQUI = os.path.dirname(os.path.abspath(__file__))
 # QC_RAIZ: pasta dos .xlsm de producao quando a entrega roda de uma COPIA LIMPA do codigo commitado (21/10/2026: a
 # entrega pegou do src/ alteracoes em andamento de outro ADR e falhou -- a producao nao foi tocada)
+ARQ_CENTRAL = 'QC_INI_cadastrar usuários.xlsm'     # ADR-084/113: cadastro central, ao lado dos QCs
 RAIZ = os.environ.get('QC_RAIZ') or os.path.abspath(os.path.join(AQUI, '..', '..'))
 ARQ = {'Hematologia': 'QC_Hematologia.xlsm', 'Bioquimica': 'QC_Bioquimica.xlsm'}
 # 14/11/2026: as suites do lote em entrega vem logo depois da seguranca -- o entregar para na 1a falha, e o defeito
@@ -81,7 +82,7 @@ SUITES = ['qa_seguranca.py', 'qa_casos_extremos.py', 'qa_troca_lote.py', 'qa_lot
           'qa_manual_substitui.py',                      # ADR-082: manual substitui o automatico (SUBSTITUI_ID)
           'qa_westgard_sequencia.py',                    # ADR-083: Westgard do mesmo nivel na sequencia de ativos
           'qa_adr084.py',                                # ADR-084: status, motivo livre, indicador, calibracao pelo ID
-          'qa_usuarios_adr084.py',                       # ADR-084: cadastro central, PBKDF2, login e assinatura
+          'qa_adr113.py',                                # ADR-113: profissionais pelo PQ do central, Liberação por corrida
           'qa_adr085.py',                                # ADR-085: painel tela unica (acoes no ponto, comentario, Westgard)
           'qa_adr086.py',                                # ADR-086: H3 vazio = todos os lotes do periodo
           'qa_adr087.py',                                # ADR-087: tabela de registros, filtros, CEQ, janelas
@@ -200,6 +201,7 @@ def entregar(produto, modo, testar, pasta, origem=None):
               ('adr105', ['instalar_adr105.py', produto, alvo]),         # ADR-105: filtro unico Painel = Estatistica
               ('adr107', ['instalar_adr107.py', produto, alvo]),         # ADR-107: CEQ digitado, data, sem teto, provedor
               ('adr108', ['instalar_adr108.py', produto, alvo]),         # ADR-108: mapa do CEQ = analitos; aviso do provedor
+              ('adr113', ['instalar_adr113.py', produto, alvo, '--central', os.path.join(RAIZ, ARQ_CENTRAL), '--caminho-vazio']),  # ADR-113: profissionais do central + Liberacao por corrida
               ('senha_fim', ['rechavear_senha.py', alvo]),      # ADR-108: nenhuma aba fica na senha anterior
               ('blindagem', ['blindar_entrega.py', alvo])]
     for nome, args in passos:

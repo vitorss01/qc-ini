@@ -26,7 +26,7 @@ from PIL import ImageFont  # noqa: E402
 
 TELAS = ['Início', 'Painel', 'Registros', 'Inativar', 'COMENTARIOS_TECNICOS', 'Digitar Resultados', 'Liberação',
          'EQA.CAP_Resumo', 'EQA.Controllab_Resumo', 'EQA.CAP_Dados', 'EQA.Controllab_Dados', 'Estatística',
-         'Analitos', 'Configuração', 'Principal - Resultados', 'Eventos_Westgard', 'Usuarios']
+         'Analitos', 'Configuração', 'Principal - Resultados', 'Eventos_Westgard', 'Profissionais Registrados']
 LIM_LIN, LIM_COL = 60, 30                       # area conferida/exportada de cada tela (o que cabe numa tela grande)
 FONTES = {('segoe ui', False): 'segoeui.ttf', ('segoe ui', True): 'segoeuib.ttf', ('calibri', False): 'calibri.ttf',
           ('calibri', True): 'calibrib.ttf', ('arial', False): 'arial.ttf', ('arial', True): 'arialbd.ttf'}

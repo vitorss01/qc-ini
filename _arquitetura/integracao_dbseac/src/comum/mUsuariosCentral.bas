@@ -1,45 +1,37 @@
 Attribute VB_Name = "mUsuariosCentral"
 Option Explicit
 ' ============================================================================
-'  mUsuariosCentral -- copia local do cadastro central de profissionais (ADR-084)
+'  mUsuariosCentral -- profissionais registrados (ADR-113; substitui a copia por ACE do ADR-084)
 '
 '  Fonte unica: QC_INI_cadastrar usuarios.xlsm, tabela tb_registro_usuarios
-'  (A FUNCIONARIOS, B LOGIN, C CARGO, D SENHA_HASH, E ASSINATURA, F CONSELHO,
-'  G SITUACAO). O QC le essa tabela por ACE numa COPIA temporaria -- o mesmo
-'  caminho do DB_SEAC no motor de dados VBA (mEtlReceb, ADR-079); o Power Query
-'  nao roda com MOTOR_DADOS = VBA -- e grava na aba tecnica Usuarios_Central
-'  (oculta para todos, protegida). Login e assinatura consultam primeiro esta
-'  copia; o login que nao esta no central continua na aba Usuarios local (os
-'  usuarios que ja existem nao perdem o acesso).
-'
-'  Caminho: Cfg_Integracao CAMINHO_USUARIOS (o administrador informa, como o
-'  CAMINHO_DB_SEAC). Vazio = a mesma pasta do QC, quando ela e uma pasta do
-'  Windows (no OneDrive com endereco https a chave tem de ser preenchida).
-'
-'  Falha de leitura (arquivo ausente, rede fora, layout errado): a copia
-'  anterior FICA como estava -- ninguem perde o acesso nem e apagado em
-'  silencio; a falha vai para o Audit_Log (uma vez por sessao). Login repetido
-'  no central (sem diferenciar maiusculas) nao entra: e ambiguo, e registrado.
-'  O hash ja vem pronto do central (mSenha, PBKDF2); a senha nunca passa por aqui.
+'  (A FUNCIONARIOS, B LOGIN, C CARGO, D SENHA_HASH, E ASSINATURA = imagem dentro da celula, F CONSELHO, G SITUACAO).
+'  O botao ATUALIZAR PROFISSIONAIS (aba "Profissionais Registrados" e tela de login):
+'    1. copia o arquivo central para a pasta temporaria (o administrador pode estar com ele aberto);
+'    2. grava o caminho da copia em Cfg_Integracao USUARIOS_LEITURA e atualiza a consulta Power Query PROFISSIONAIS,
+'       carregada na tabela tblProfissionais (mesmas colunas, nomes fixos);
+'    3. abre a copia so para leitura, sem macros, e cola a imagem da coluna E de cada login na coluna ASSINATURA
+'       (o Power Query nao traz imagem);
+'    4. apaga a copia; registra no Audit_Log.
+'  Login (mSeguranca.DoLogin) e assinatura (Liberacao, Registros) consultam so esta tabela: nao ha mais usuario local.
+'  Falha (arquivo ausente, layout errado, Power Query): a tabela anterior FICA (ninguem perde o acesso em silencio).
+'  Login repetido na tabela nao entra (ambiguo). O hash ja vem pronto do central (mSenha, PBKDF2); a senha nunca
+'  passa por aqui.
+'  Caminho do central: Cfg_Integracao CAMINHO_USUARIOS. Vazio = a mesma pasta do QC.
 ' ============================================================================
-Public Const ABA As String = "Usuarios_Central"
+Public Const ABA As String = "Profissionais Registrados"
+Public Const TABELA_PROF As String = "tblProfissionais"
+Public Const CONSULTA As String = "PROFISSIONAIS"
 Public Const ARQUIVO_PADRAO As String = "QC_INI_cadastrar usuários.xlsm"
-Private Const ABA_CENTRAL As String = "REGISTRO_DE_USUÁRIOS"
-Private Const R0 As Long = 4
-Private Const NCOL As Long = 9
-' colunas da aba Usuarios_Central
-Public Const UC_LOGIN As Long = 1
-Public Const UC_NOME As Long = 2
+Public Const TITULO As String = "PROFISSIONAIS REGISTRADOS NO GERENCIAMENTO DE DADOS DE CONTROLE DE QUALIDADE"
+Private Const TABELA_CENTRAL As String = "tb_registro_usuários"
+' colunas da tblProfissionais (as do central, na mesma ordem)
+Public Const UC_NOME As Long = 1
+Public Const UC_LOGIN As Long = 2
 Public Const UC_CARGO As Long = 3
-Public Const UC_PAPEL As Long = 4
-Public Const UC_HASH As Long = 5
-Public Const UC_ASSIN As Long = 6
-Public Const UC_CONSELHO As Long = 7
-Public Const UC_SITUACAO As Long = 8
-Public Const UC_SINC As Long = 9
-Private Const MIN_ENTRE_SINC As Double = 5# / 1440#      ' 5 min: login seguido nao rele o arquivo
-Private mUltimaSinc As Double
-Private mAvisouFalha As Boolean
+Public Const UC_HASH As Long = 4
+Public Const UC_ASSIN As Long = 5
+Public Const UC_CONSELHO As Long = 6
+Public Const UC_SITUACAO As Long = 7
 
 ' Papel do QC (ADM / ANALISTA / TECNICO) pelo CARGO do cadastro central; "" = cargo sem acesso ao QC.
 Public Function PapelDoCargo(ByVal cargo As String) As String
@@ -67,180 +59,225 @@ Public Function Caminho() As String
     Caminho = c
 End Function
 
-' Le o central e substitui a copia. forcar = False: no maximo uma leitura a cada 5 min por sessao.
-' Devolve "OK|<n usuarios>|<ignorados>", "PULADO|recente" ou "ERRO|<motivo>" (a copia anterior fica).
-Public Function Sincronizar(Optional ByVal forcar As Boolean = False) As String
-    Dim cam As String, msg As String, v As Variant, n As Long, i As Long, out() As Variant, k As Long
-    Dim d As Object, lg As String, rep As Object, ign As String, ws As Worksheet, prot As Boolean, ev As Boolean
+Public Function Tabela() As ListObject
+    On Error Resume Next
+    Set Tabela = ThisWorkbook.Worksheets(ABA).ListObjects(TABELA_PROF)
+End Function
+
+' Le o central (Power Query + imagens). "OK|<profissionais>|<imagens>|<logins repetidos>" ou "ERRO|<motivo>".
+Public Function AtualizarProfissionais() As String
+    Dim cam As String, copia As String, lo As ListObject, ws As Worksheet, prot As Boolean, ev As Boolean
+    Dim su As Boolean, sec As Long, wbC As Workbook, loC As ListObject, wsC As Worksheet, i As Long, j As Long
+    Dim lg As String, nImg As Long, d As Object, rep As String, n As Long, msg As String, fso As Object
+    Dim alertas As Boolean
     On Error GoTo falha
-    If Not forcar And mUltimaSinc > 0 And Now - mUltimaSinc < MIN_ENTRE_SINC Then Sincronizar = "PULADO|recente": Exit Function
     cam = Caminho()
-    If Len(cam) = 0 Then
-        Sincronizar = Falhou("Cfg_Integracao CAMINHO_USUARIOS vazio e o QC aberto de um endereco da web: informe o " & _
-                             "caminho do " & ARQUIVO_PADRAO)
-        Exit Function
-    End If
-    msg = LerCentral(cam, v, n)
-    If Len(msg) > 0 Then Sincronizar = Falhou(msg): Exit Function
-    ' logins repetidos no central: nenhum dos dois entra (ambiguo)
-    Set d = CreateObject("Scripting.Dictionary"): d.CompareMode = 1
-    Set rep = CreateObject("Scripting.Dictionary"): rep.CompareMode = 1
-    For i = 1 To n
-        lg = Trim$(CStr(v(i, 2)))
-        If Len(lg) > 0 Then
-            If d.Exists(lg) Then rep(lg) = 1 Else d.Add lg, i
-        End If
-    Next i
-    If n > 0 Then ReDim out(1 To n, 1 To NCOL)
-    For i = 1 To n
-        lg = Trim$(CStr(v(i, 2)))
-        If Len(lg) = 0 Then
-        ElseIf rep.Exists(lg) Then
-            If InStr(1, ign, "|" & lg & "|", vbTextCompare) = 0 Then ign = ign & "|" & lg & "|"
-        Else
-            k = k + 1
-            out(k, UC_LOGIN) = lg
-            out(k, UC_NOME) = Trim$(CStr(v(i, 1)))
-            out(k, UC_CARGO) = Trim$(CStr(v(i, 3)))
-            out(k, UC_PAPEL) = PapelDoCargo(CStr(v(i, 3)))
-            out(k, UC_HASH) = Trim$(CStr(v(i, 4)))
-            out(k, UC_ASSIN) = Trim$(CStr(v(i, 5)))
-            out(k, UC_CONSELHO) = Trim$(CStr(v(i, 6)))
-            out(k, UC_SITUACAO) = IIf(Len(Trim$(CStr(v(i, 7)))) = 0, "ATIVO", UCase$(Trim$(CStr(v(i, 7)))))
-            out(k, UC_SINC) = Now
-        End If
-    Next i
-    Set ws = ThisWorkbook.Worksheets(ABA)
-    ev = Application.EnableEvents
-    Application.EnableEvents = False
+    If Len(cam) = 0 Then AtualizarProfissionais = Falhou("Cfg_Integracao CAMINHO_USUARIOS vazio e o QC aberto de um " & _
+        "endereco da web: informe o caminho do " & ARQUIVO_PADRAO): Exit Function
+    If Len(Dir$(cam)) = 0 Then AtualizarProfissionais = Falhou("cadastro central nao encontrado: " & cam): Exit Function
+    Set lo = Tabela()
+    If lo Is Nothing Then AtualizarProfissionais = Falhou("tabela " & TABELA_PROF & " ausente (instalar ADR-113)"): Exit Function
+    Set ws = lo.Parent
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    copia = Environ$("TEMP") & "\qcini_profissionais_leitura.xlsm"
+    fso.CopyFile cam, copia, True
+    GravarCfg "USUARIOS_LEITURA", copia
+    ev = Application.EnableEvents: su = Application.ScreenUpdating: alertas = Application.DisplayAlerts
+    Application.EnableEvents = False: Application.ScreenUpdating = False: Application.DisplayAlerts = False
     prot = mSeguranca.LiberarEscrita(ws)
-    ws.Range(ws.Cells(R0, 1), ws.Cells(ws.Rows.Count, NCOL)).ClearContents
-    If k > 0 Then
-        ws.Range(ws.Cells(R0, 1), ws.Cells(R0 + n - 1, NCOL)).Value = out    ' linhas k+1..n ficam vazias
-        ws.Range(ws.Cells(R0, UC_HASH), ws.Cells(R0 + k - 1, UC_HASH)).NumberFormat = "@"
+    lo.QueryTable.BackgroundQuery = False
+    lo.QueryTable.Refresh False
+    ' imagens da coluna E (o Power Query nao as traz)
+    sec = Application.AutomationSecurity
+    Application.AutomationSecurity = 3                      ' msoAutomationSecurityForceDisable: nenhuma macro do central
+    Set wbC = Workbooks.Open(Filename:=copia, UpdateLinks:=0, ReadOnly:=True, AddToMru:=False)
+    Application.AutomationSecurity = sec
+    For Each wsC In wbC.Worksheets
+        For Each loC In wsC.ListObjects
+            If loC.Name = TABELA_CENTRAL Then Exit For
+        Next loC
+        If Not loC Is Nothing Then Exit For
+    Next wsC
+    If Not loC Is Nothing And Not lo.DataBodyRange Is Nothing Then
+        If Not loC.DataBodyRange Is Nothing Then
+            For i = 1 To loC.ListRows.Count
+                lg = UCase$(Trim$(CStr(Nz(loC.DataBodyRange.Cells(i, 2).Value))))
+                If Len(lg) > 0 And Not CelulaVazia(loC.DataBodyRange.Cells(i, 5)) Then
+                    For j = 1 To lo.ListRows.Count
+                        If UCase$(Trim$(CStr(Nz(lo.DataBodyRange.Cells(j, UC_LOGIN).Value)))) = lg Then
+                            loC.DataBodyRange.Cells(i, 5).Copy lo.DataBodyRange.Cells(j, UC_ASSIN)
+                            nImg = nImg + 1
+                            Exit For
+                        End If
+                    Next j
+                End If
+            Next i
+        End If
     End If
-    ws.Range("B1").Value = Now
-    ws.Range("D1").Value = cam
+    Application.CutCopyMode = False
+    wbC.Close SaveChanges:=False
+    Set wbC = Nothing
+    If Len(Dir$(copia)) > 0 Then Kill copia
+
+    ' logins repetidos: ficam na tabela (o administrador ve) mas nao entram (Buscar)
+    Set d = CreateObject("Scripting.Dictionary"): d.CompareMode = 1
+    If Not lo.DataBodyRange Is Nothing Then
+        n = lo.ListRows.Count
+        For j = 1 To n
+            lg = Trim$(CStr(Nz(lo.DataBodyRange.Cells(j, UC_LOGIN).Value)))
+            If d.Exists(lg) Then
+                If InStr(1, rep, "|" & lg & "|", vbTextCompare) = 0 Then rep = rep & "|" & lg & "|"
+            Else
+                d.Add lg, j
+            End If
+        Next j
+        lo.DataBodyRange.Rows.RowHeight = 42
+        lo.ListColumns(UC_HASH).DataBodyRange.NumberFormat = "@"
+        lo.ListColumns(UC_HASH).DataBodyRange.FormulaHidden = True     ' nem pela barra de formulas (aba protegida)
+    End If
+    ' (IIf avalia os dois lados: o Mid$ de rep vazio seria erro -- por isso o If)
+    If Len(rep) > 0 Then rep = Replace(Mid$(rep, 2, Len(rep) - 2), "||", ", ")
+    msg = "Origem: " & cam & "  ·  atualizado em " & Format$(Now, "dd/mm/yyyy hh:nn") & "  ·  " & n & _
+          " profissional(is), " & nImg & " assinatura(s)"
+    If Len(rep) > 0 Then msg = msg & "  ·  " & ChrW(9888) & " login repetido sem acesso: " & rep
+    ws.Range("A2").Value = msg
     mSeguranca.RestaurarProtecao ws, prot
-    Application.EnableEvents = ev
-    mUltimaSinc = Now
-    mAvisouFalha = False
-    If Len(ign) > 0 Then
-        Auditar "USUARIOS_CENTRAL_LOGIN_REPETIDO", "login(s) repetido(s) no cadastro central, sem acesso ate corrigir: " & _
-                Replace(Mid$(ign, 2, Len(ign) - 2), "||", ", ")
-    End If
-    Sincronizar = "OK|" & k & "|" & Replace(Replace(ign, "||", ","), "|", "")
+    Application.EnableEvents = ev: Application.ScreenUpdating = su: Application.DisplayAlerts = alertas
+    msg = n & " profissional(is), " & nImg & " assinatura(s)"
+    If Len(rep) > 0 Then msg = msg & "; login repetido sem acesso: " & rep
+    Auditar "PROFISSIONAIS_ATUALIZADOS", msg & " | origem: " & cam
+    AtualizarProfissionais = "OK|" & n & "|" & nImg & "|" & rep
     Exit Function
 falha:
     msg = Err.Description
+    Resume limpa                                          ' sai do tratador: erro dentro dele nao seria tratado
+limpa:
     On Error Resume Next
+    Application.AutomationSecurity = sec
+    If Not wbC Is Nothing Then wbC.Close SaveChanges:=False
+    Application.CutCopyMode = False
+    If Len(copia) > 0 Then If Len(Dir$(copia)) > 0 Then Kill copia
     If Not ws Is Nothing Then mSeguranca.RestaurarProtecao ws, prot
-    Application.EnableEvents = True
-    Sincronizar = Falhou("erro ao gravar a copia: " & msg)
+    Application.EnableEvents = True: Application.ScreenUpdating = True: Application.DisplayAlerts = True
+    AtualizarProfissionais = Falhou("nao foi possivel atualizar (" & msg & ") -- a tabela anterior foi mantida")
 End Function
 
-' Dados de um login na copia do central. False = nao esta no central (vale a aba Usuarios local).
+' Botao ATUALIZAR PROFISSIONAIS (aba Profissionais Registrados e tela de login: quem acabou de ser cadastrado ou de
+' trocar a senha atualiza antes de entrar). So le o central; nao exige sessao.
+Public Sub BotaoAtualizarProfissionais()
+    Dim r As String, p As Variant
+    Application.Cursor = xlWait
+    Application.StatusBar = "Atualizando os profissionais registrados..."
+    r = AtualizarProfissionais()
+    Application.StatusBar = False
+    Application.Cursor = xlDefault
+    If Left$(r, 3) = "OK|" Then
+        p = Split(r, "|")
+        MsgBox "Profissionais registrados atualizados." & vbCrLf & vbCrLf & _
+               p(1) & " profissional(is), " & p(2) & " assinatura(s)." & _
+               IIf(Len(p(3)) > 0, vbCrLf & vbCrLf & "Login repetido no cadastro central (sem acesso até corrigir): " & p(3), ""), _
+               vbInformation, "Profissionais registrados"
+    Else
+        MsgBox Mid$(r, 6), vbExclamation, "Profissionais registrados"
+    End If
+End Sub
+
+' Dados de um login na tblProfissionais. False = nao esta (ou esta repetido: ambiguo). assinatura = "SIM" se a
+' linha tem imagem/conteudo na coluna ASSINATURA. login volta com a grafia do cadastro.
 Public Function Buscar(ByRef login As String, ByRef nome As String, ByRef cargo As String, ByRef papel As String, _
                        ByRef hash As String, ByRef assinatura As String, ByRef conselho As String, _
                        ByRef situacao As String) As Boolean
-    Dim ws As Worksheet, ult As Long, v As Variant, i As Long
+    Dim j As Long
+    j = LinhaDoLogin(login)
+    If j = 0 Then Exit Function
+    With Tabela().DataBodyRange
+        login = Trim$(CStr(Nz(.Cells(j, UC_LOGIN).Value)))
+        nome = Trim$(CStr(Nz(.Cells(j, UC_NOME).Value)))
+        cargo = Trim$(CStr(Nz(.Cells(j, UC_CARGO).Value)))
+        papel = PapelDoCargo(cargo)
+        hash = Trim$(CStr(Nz(.Cells(j, UC_HASH).Value)))
+        assinatura = IIf(CelulaVazia(.Cells(j, UC_ASSIN)), "", "SIM")
+        conselho = Trim$(CStr(Nz(.Cells(j, UC_CONSELHO).Value)))
+        If conselho = "-" Then conselho = ""
+        situacao = UCase$(Trim$(CStr(Nz(.Cells(j, UC_SITUACAO).Value))))
+        If Len(situacao) = 0 Then situacao = "ATIVO"
+    End With
+    Buscar = True
+End Function
+
+' Celula com a assinatura (imagem) do login; Nothing = sem imagem ou login ausente/repetido.
+Public Function CelulaAssinatura(ByVal login As String) As Range
+    Dim j As Long
+    j = LinhaDoLogin(login)
+    If j = 0 Then Exit Function
+    If Not CelulaVazia(Tabela().DataBodyRange.Cells(j, UC_ASSIN)) Then Set CelulaAssinatura = Tabela().DataBodyRange.Cells(j, UC_ASSIN)
+End Function
+
+' Linha (1..n) do login na tabela, sem diferenciar maiusculas; 0 = ausente ou repetido.
+Private Function LinhaDoLogin(ByVal login As String) As Long
+    Dim lo As ListObject, v As Variant, i As Long, achou As Long
     On Error GoTo sai
-    If Len(Trim$(login)) = 0 Then Exit Function
-    Set ws = ThisWorkbook.Worksheets(ABA)
-    ult = ws.Cells(ws.Rows.Count, UC_LOGIN).End(xlUp).Row
-    If ult < R0 Then Exit Function
-    v = ws.Range(ws.Cells(R0, 1), ws.Cells(ult + 1, NCOL)).Value
-    For i = 1 To UBound(v, 1) - 1
-        If UCase$(Trim$(CStr(v(i, UC_LOGIN)))) = UCase$(Trim$(login)) Then
-            login = CStr(v(i, UC_LOGIN))
-            nome = CStr(v(i, UC_NOME)): cargo = CStr(v(i, UC_CARGO)): papel = CStr(v(i, UC_PAPEL))
-            hash = CStr(v(i, UC_HASH)): assinatura = CStr(v(i, UC_ASSIN)): conselho = CStr(v(i, UC_CONSELHO))
-            situacao = CStr(v(i, UC_SITUACAO))
-            Buscar = True
-            Exit Function
+    login = UCase$(Trim$(login))
+    If Len(login) = 0 Then Exit Function
+    Set lo = Tabela()
+    If lo Is Nothing Then Exit Function
+    If lo.DataBodyRange Is Nothing Then Exit Function
+    v = lo.ListColumns(UC_LOGIN).DataBodyRange.Value
+    If Not IsArray(v) Then
+        If UCase$(Trim$(CStr(Nz(v)))) = login Then LinhaDoLogin = 1
+        Exit Function
+    End If
+    For i = 1 To UBound(v, 1)
+        If UCase$(Trim$(CStr(Nz(v(i, 1))))) = login Then
+            If achou > 0 Then Exit Function              ' repetido: ambiguo, ninguem entra por ele
+            achou = i
         End If
     Next i
+    LinhaDoLogin = achou
 sai:
 End Function
 
-' Arquivo de imagem da assinatura ("" = sem imagem): o valor da coluna E pode ser o caminho completo ou so o nome
-' do arquivo -- nesse caso, a pasta "assinaturas" ao lado do cadastro central.
-Public Function ArquivoAssinatura(ByVal ref As String) As String
-    Dim c As String
-    ref = Trim$(ref)
-    If Len(ref) = 0 Then Exit Function
-    If InStr(ref, ":") > 0 Or Left$(ref, 2) = "\\" Then
-        c = ref
-    Else
-        c = Caminho()
-        If Len(c) = 0 Then Exit Function
-        c = Left$(c, InStrRev(c, "\")) & "assinaturas\" & ref
-    End If
+Public Function UltimaAtualizacao() As String
     On Error Resume Next
-    If Len(Dir$(c)) > 0 Then ArquivoAssinatura = c
+    UltimaAtualizacao = CStr(ThisWorkbook.Worksheets(ABA).Range("A2").Value)
 End Function
 
-' ---------------------------------------------------------------- leitura
-Private Function LerCentral(ByVal cam As String, ByRef v As Variant, ByRef n As Long) As String
-    Dim fso As Object, copia As String, cn As Object, rs As Object, x As Variant, i As Long, j As Long, cab As String
-    On Error GoTo falha
-    n = 0
-    If Len(Dir$(cam)) = 0 Then LerCentral = "cadastro central nao encontrado: " & cam: Exit Function
-    Set fso = CreateObject("Scripting.FileSystemObject")
-    copia = Environ$("TEMP") & "\qcini_usuarios_leitura.xlsm"
-    fso.CopyFile cam, copia, True                      ' le uma copia: o administrador pode estar com o arquivo aberto
-    Set cn = CreateObject("ADODB.Connection")
-    cn.Open "Provider=Microsoft.ACE.OLEDB.12.0;Data Source=" & copia & _
-            ";Extended Properties=""Excel 12.0 Macro;HDR=NO;IMEX=1"";Mode=Read;"
-    Set rs = cn.Execute("SELECT * FROM [" & ABA_CENTRAL & "$A2:G2000]")
-    If rs.EOF Then LerCentral = "aba " & ABA_CENTRAL & " vazia no cadastro central": GoTo fecha
-    x = rs.GetRows                                     ' (coluna, linha) 0-based; linha 0 = cabecalho
-    For j = 0 To 1
-        cab = cab & "|" & UCase$(Trim$(CStr(Nz(x(j, 0)))))
-    Next j
-    If InStr(cab, "|FUNCION") = 0 Or InStr(cab, "|LOGIN") = 0 Then
-        LerCentral = "cadastro central com layout inesperado (A2:B2 = " & Mid$(cab, 2) & ")"
-        GoTo fecha
-    End If
-    n = UBound(x, 2)
-    If n > 0 Then
-        ReDim v(1 To n, 1 To 7)
-        For i = 1 To n
-            For j = 0 To 6
-                If j <= UBound(x, 1) Then v(i, j + 1) = Nz(x(j, i))
-            Next j
-        Next i
-    Else
-        ReDim v(1 To 1, 1 To 7)
-    End If
-fecha:
+' ---------------------------------------------------------------- apoio
+Private Function CelulaVazia(ByVal c As Range) As Boolean
+    Dim rich As Boolean, o As Object
     On Error Resume Next
-    rs.Close
-    cn.Close
-    Kill copia
-    Exit Function
-falha:
-    LerCentral = "nao foi possivel ler o cadastro central (" & Err.Number & "): " & Err.Description
-    Resume fecha
+    Set o = c
+    rich = o.HasRichDataType                         ' imagem dentro da celula (o valor e um erro #VALOR!); tardio: Excel antigo nao tem
+    On Error GoTo 0
+    If rich Then Exit Function
+    If IsError(c.Value) Then Exit Function
+    CelulaVazia = (Len(Trim$(CStr(c.Value))) = 0)
 End Function
+
+Private Sub GravarCfg(ByVal chave As String, ByVal valor As String)
+    Dim lo As ListObject, i As Long, prot As Boolean, lr As ListRow
+    Set lo = ThisWorkbook.Worksheets("Cfg_Integracao").ListObjects("tblConfigIntegracao")
+    prot = mSeguranca.LiberarEscrita(lo.Parent)
+    For i = 1 To lo.ListRows.Count
+        If UCase$(Trim$(CStr(lo.DataBodyRange.Cells(i, 1).Value))) = UCase$(chave) Then
+            lo.DataBodyRange.Cells(i, 2).Value = valor
+            mSeguranca.RestaurarProtecao lo.Parent, prot
+            Exit Sub
+        End If
+    Next i
+    Set lr = lo.ListRows.Add
+    lr.Range.Cells(1, 1).Value = chave
+    lr.Range.Cells(1, 2).Value = valor
+    mSeguranca.RestaurarProtecao lo.Parent, prot
+End Sub
 
 Private Function Nz(ByVal x As Variant) As Variant
-    If IsNull(x) Or IsError(x) Then Nz = "" Else Nz = x
+    If IsNull(x) Or IsError(x) Or IsEmpty(x) Then Nz = "" Else Nz = x
 End Function
 
 Private Function Falhou(ByVal msg As String) As String
     Falhou = "ERRO|" & msg
-    If Not mAvisouFalha Then
-        Auditar "USUARIOS_CENTRAL_INDISPONIVEL", msg & " -- vale a ultima copia (" & UltimaCopia() & ")"
-        mAvisouFalha = True
-    End If
-End Function
-
-Public Function UltimaCopia() As String
-    On Error Resume Next
-    Dim v As Variant
-    v = ThisWorkbook.Worksheets(ABA).Range("B1").Value
-    If IsDate(v) Then UltimaCopia = Format$(v, "dd/mm/yyyy hh:nn:ss") Else UltimaCopia = "nenhuma"
+    Auditar "PROFISSIONAIS_INDISPONIVEL", msg
 End Function
 
 Private Sub Auditar(ByVal acao As String, ByVal detalhe As String)

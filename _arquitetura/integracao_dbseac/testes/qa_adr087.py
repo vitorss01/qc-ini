@@ -41,7 +41,7 @@ import auditoria_janelas  # noqa: E402
 import auditoria_abas  # noqa: E402
 
 TELAS_PRINCIPAIS = ['Início', 'Painel', 'Registros', 'Inativar', 'COMENTARIOS_TECNICOS', 'Liberação',
-                    'EQA.CAP_Resumo', 'EQA.Controllab_Resumo', 'Digitar Resultados', 'Usuarios']
+                    'EQA.CAP_Resumo', 'EQA.Controllab_Resumo', 'Digitar Resultados', 'Profissionais Registrados']
 
 TB = 'tblRegistros'
 

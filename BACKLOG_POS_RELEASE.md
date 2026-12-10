@@ -66,3 +66,13 @@ classifica e acrescenta: `qc-release-manager`. Prioridade futura: Alta / Média 
   produtos e rever os testes de formatação.
 - Benefício: menos código de formatação e tela mais limpa. Prioridade futura: P3. Risco: baixo a médio (só aparência,
   mas toca todos os blocos).
+
+## BK-49 — Arestas do ADR-113 (cadastro central e profissionais), 10/12/2026
+
+Achados P3 da revisão adversarial do ADR-113. Nenhum impede o uso.
+
+| ID | Melhoria | Componente | Justificativa | Benefício | Prioridade futura | Risco |
+|---|---|---|---|---|---|---|
+| BK-49a | Assinatura "mudou" é recolada a cada ATUALIZAR mesmo quando a imagem não mudou, se a linha mudou de posição | mUsuariosCentral.AtualizarProfissionais | revisão 10/12 (P3); só custo de tempo | comparar pelo login, não pela posição | baixa | baixo |
+| BK-49b | USUARIOS_LEITURA pode apontar para a cópia temporária já apagada depois do ATUALIZAR | mUsuariosCentral | revisão 10/12 (P3); só texto informativo | gravar o caminho do central | baixa | baixo |
+| BK-49d | CAMINHO_USUARIOS só é gravado quando o central não está na pasta do QC | instalar_adr113.py | revisão 10/12 (P3) | gravar sempre | baixa | baixo |

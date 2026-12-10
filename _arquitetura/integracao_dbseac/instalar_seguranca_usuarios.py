@@ -79,6 +79,9 @@ def main(produto, caminho, salvar=True):
         wb = ex.abrir(caminho)
         if wb.ReadOnly:          # outro Excel segura o arquivo: o Save 'funcionaria' sem gravar nada
             raise SystemExit(f'arquivo aberto SOMENTE LEITURA (outra instancia o segura): {caminho}')
+        if 'Profissionais Registrados' in [w.Name for w in wb.Worksheets]:     # ADR-113 ja aplicado
+            log('   ADR-113 ja aplicado (aba Usuarios substituida): passo ignorado')
+            return
         estrutura = bool(wb.ProtectStructure)
         foto = foto_protecao(wb)
         log(f'   protecao lida de {len(foto)} abas; estrutura protegida: {estrutura}')

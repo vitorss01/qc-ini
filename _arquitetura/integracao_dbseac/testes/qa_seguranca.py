@@ -3,8 +3,8 @@
 
 Uso: python qa_seguranca.py <Bioquimica|Hematologia> <copia.xlsm> [saida.json]
 
-Exercita o caminho real: a aba Login (loginUser/loginPass + DoLogin), a area de cadastro
-da aba Usuarios (cadLogin/cadNome/cadSenha/cadPapel + CadastrarUsuario), Logout e o nucleo
+Exercita o caminho real: a aba Login (loginUser/loginPass + DoLogin), a tabela Profissionais Registrados
+(ADR-113: o unico cadastro; sem cadastro local), Logout e o nucleo
 do Modo Desenvolvedor. Os usuarios de teste (QA_*) sao criados so nesta copia, com hash
 calculado aqui (SHA-256 da senha ASCII, o mesmo que o SHA256Hex do VBA). Nada e salvo.
 
@@ -36,6 +36,13 @@ def reg(teste, ok, evid):
     print(('PASS ' if ok else 'FAIL ') + teste + ' -- ' + json.dumps(evid, ensure_ascii=False, default=str)[:500], flush=True)
 
 
+def pbkdf2_qa(t, it=1000):
+    """hash no formato do mSenha (iteracoes baixas: so para o QA; o VBA le as iteracoes do proprio hash)"""
+    import os as _os
+    s = _os.urandom(16)
+    return f'pbkdf2_sha256${it}${s.hex()}${hashlib.pbkdf2_hmac("sha256", t.encode("utf-8"), s, it).hex()}'
+
+
 def sha(t):
     return hashlib.sha256(t.encode('latin-1')).hexdigest()
 
@@ -64,11 +71,23 @@ def mesmas_senhas(h0, h1):
     return True
 
 
+ABA_PROF, TAB_PROF = 'Profissionais Registrados', 'tblProfissionais'     # ADR-113: o unico cadastro (do arquivo central)
+CARGO = {'ADM': 'ADMIN', 'ANALISTA': 'Analista de Laboratório', 'TÉCNICO': 'Técnico de Laboratório'}
+
+
 class Seg:
     def __init__(self, caminho):
         self.ex = xlh.Excel()
         self.wb = self.ex.abrir(caminho)
-        self.us = self.wb.Worksheets('Usuarios')
+        self.us = self.wb.Worksheets(ABA_PROF)
+        self.lo = self.us.ListObjects(TAB_PROF)
+
+    def add_prof(self, login, papel, senha, situacao='ATIVO'):
+        """Profissional de TESTE na tblProfissionais desta copia (como se viesse do central; o hash SHA-256 antigo
+        tambem e aceito pela conferencia -- PBKDF2 e conferido no qa_usuarios/qa_adr113)."""
+        self.us.Unprotect(SENHA_PROT)
+        lr = self.lo.ListRows.Add()
+        lr.Range.Value = (('QA ' + papel, login, CARGO[papel], pbkdf2_qa(senha), None, '', situacao),)
 
     def run(self, macro, *a):
         return self.ex.run("'" + self.wb.Name + "'!" + macro, *a, teto=300)
@@ -80,17 +99,9 @@ class Seg:
         v = self.nome(n).Value
         return '' if v is None else str(v)
 
-    def linha(self, login):
-        for i in range(4, 54):
-            if str(self.us.Cells(i, 1).Value or '').strip().upper() == login.upper():
-                return i
-        return 0
-
-    def usuario(self, login):
-        i = self.linha(login)
-        if not i:
-            return None
-        return {'papel': self.us.Cells(i, 3).Value, 'hash': str(self.us.Cells(i, 4).Value or '').lower()}
+    def hashes(self):
+        v = self.lo.DataBodyRange.Value
+        return {str(r[1]): str(r[3] or '').lower() for r in v}
 
     def login(self, u, p):
         self.nome('loginUser').Value = u
@@ -141,27 +152,29 @@ def executar(produto, caminho, saida):
     q = Seg(caminho)
     try:
         us = q.us
-        # ------------------------------------------------------------ S02: travas da aba Usuarios
-        travas = {a: us.Range(a).Locked for a in ('N1:N2', 'A4:E53')}
-        cad = {n: q.nome(n).Locked for n in ('cadLogin', 'cadNome', 'cadSenha', 'cadPapel')}
-        reg('S02 Usuarios: sessão (N1:N2) e tabela (A4:E53) travadas; só o cadastro editável; hash oculto; sessão vazia no arquivo',
-            all(v is True for v in travas.values()) and all(v is False for v in cad.values()) and us.Columns(4).Hidden
+        # ------------------------------------------------------------ S02: aba Profissionais Registrados (ADR-113)
+        nomes = [n.Name for n in q.wb.Names]
+        destravadas = 0
+        for c in us.UsedRange.Cells:
+            if not c.Locked:
+                destravadas += 1
+        sess_cel = [str(q.wb.Names(n).RefersTo) for n in ('currentUser', 'currentPapel')]
+        reg('S02 Profissionais Registrados: aba protegida, nenhuma célula editável, hash oculto, sem área de cadastro local '
+            '(cad*); sessão fora dela e vazia no arquivo',
+            bool(us.ProtectContents) and destravadas == 0 and us.Columns(4).Hidden
+            and not any(n.startswith('cad') for n in nomes) and all('Cfg_Integracao' in x for x in sess_cel)
             and q.val('currentUser') == '' and q.val('currentPapel') == '',
-            {'travas': travas, 'cadastro_destravado': cad, 'hash_oculto': us.Columns(4).Hidden,
-             'sessao': [q.val('currentUser'), q.val('currentPapel')]})
+            {'protegida': bool(us.ProtectContents), 'celulas_editaveis': destravadas, 'hash_oculto': us.Columns(4).Hidden,
+             'sessao_em': sess_cel, 'sessao': [q.val('currentUser'), q.val('currentPapel')]})
 
-        # ------------------------------------------------------------ preparo: usuarios QA_* (so nesta copia)
+        # ------------------------------------------------------------ preparo: profissionais QA_* (so nesta copia)
         try:
             q.wb.Unprotect(SENHA_PROT)
         except Exception:
             pass
-        us.Unprotect(SENHA_PROT)
-        livres = [i for i in range(4, 54) if not us.Cells(i, 1).Value][:3]
-        for i, (lg, pp) in zip(livres, (('QA_ADM', 'ADM'), ('QA_ANA', 'ANALISTA'), ('QA_TEC', 'TÉCNICO'))):
-            us.Cells(i, 1).Value = lg
-            us.Cells(i, 2).Value = 'QA ' + pp
-            us.Cells(i, 3).Value = pp
-            us.Cells(i, 4).Value = sha(SENHAS[lg])
+        for lg, pp in (('QA_ADM', 'ADM'), ('QA_ANA', 'ANALISTA'), ('QA_TEC', 'TÉCNICO')):
+            q.add_prof(lg, pp, SENHAS[lg])
+        q.add_prof('QA_INATIVO', 'ANALISTA', SENHAS['QA_ANA'], 'INATIVO')
         q.run('mSeguranca.LockApp')        # o mesmo que Workbook_Open: tela de login, tudo protegido
         marca0 = q.log_linhas()
 
@@ -183,48 +196,43 @@ def executar(produto, caminho, saida):
             {'sessao': [u, p], 'evento': ev[-1:] if ev else None, 'calc_veryHidden': calc_oculto,
              'audit_AllowFiltering': audit_filtra})
 
-        # ------------------------------------------------------------ S05..S09: SOMENTE O ADM (03/10/2026)
-        hashes0 = {i: str(us.Cells(i, 4).Value or '').lower() for i in range(4, 54)}
-        h_adm = q.usuario('QA_ADM')['hash']
-        m = q.log_linhas()
-        msg5 = q.cadastrar('QA_NOVO_ADM', 'x1#Abcdef', 'ADM')
-        msg6 = q.cadastrar('QA_ADM', NOVAS['QA_ADM_RESET'], 'ADM')
-        msg7 = q.cadastrar('QA_ANA', SENHAS['QA_ANA'], 'ADM')
-        msg8 = q.cadastrar('QA_TEC2', NOVAS['QA_TEC2'], 'Tecnico')
-        msg9 = q.cadastrar('QA_ANA', NOVAS['QA_ANA_NOVA'], '')
-        rec = [e for e in q.eventos(m) if e['acao'] == 'CADASTRO_RECUSADO']
-        so_adm = 'Somente o ADM'
-        reg('S05 ANALISTA cria um ADM: recusado, ninguém criado, recusa na trilha',
-            q.usuario('QA_NOVO_ADM') is None and so_adm in msg5 and len(rec) >= 1, {'msg': msg5})
-        reg('S06 ANALISTA regrava a senha do ADM: recusado, hash do ADM intacto (achado CRÍTICO da FASE3A)',
-            q.usuario('QA_ADM')['hash'] == h_adm and so_adm in msg6 and len(rec) >= 2, {'msg': msg6})
-        reg('S07 ANALISTA muda a própria função para ADM: recusado, continua ANALISTA',
-            q.usuario('QA_ANA')['papel'] == 'ANALISTA' and so_adm in msg7 and len(rec) >= 3, {'msg': msg7})
-        reg('S08 ANALISTA não cria usuário (definir a senha inicial é definir senha): recusado, ninguém criado, formulário sem senha',
-            q.usuario('QA_TEC2') is None and so_adm in msg8 and q.val('cadSenha') == '' and len(rec) >= 4, {'msg': msg8})
-        reg('S09 ANALISTA não troca nem a própria senha: recusado, hash intacto, recusa na trilha',
-            confere(SENHAS['QA_ANA'], q.usuario('QA_ANA')['hash']) and so_adm in msg9 and len(rec) >= 5, {'msg': msg9})
+        # ------------------------------------------------------------ S05..S09: sem cadastro no QC (ADR-113)
+        hashes0 = q.hashes()
+        q.run('mSeguranca.UnprotectAll')                 # Alt+F8 de um ANALISTA
+        ainda5 = bool(us.ProtectContents) and bool(q.wb.Worksheets('Configuração').ProtectContents)
+        u_ini, p_ini, msg_ini = q.login('QCINI', 'qualquer')           # o usuario local antigo nao existe mais
+        u_in, p_in, msg_in = q.login('QA_INATIVO', SENHAS['QA_ANA'])
+        q.login('QA_ANA', SENHAS['QA_ANA'])
+        reg('S05 ANALISTA: UnprotectAll (Alt+F8) não desprotege nada; a tabela de profissionais continua protegida',
+            ainda5, {'abas_continuam_protegidas': ainda5})
+        reg('S06 Usuário local antigo (QCINI) não entra: o único cadastro é o central', u_ini == '' and p_ini == '',
+            {'sessao': [u_ini, p_ini], 'msg': msg_ini})
+        reg('S07 Profissional INATIVO no cadastro: não entra (mensagem de inativo)',
+            u_in == '' and p_in == '' and 'inativo' in msg_in.lower(), {'msg': msg_in})
+        reg('S08 Nenhuma senha muda no QC: o cadastro e a troca de senha só existem no arquivo central',
+            q.hashes() == hashes0 and not any(n.Name.startswith('cad') for n in q.wb.Names), {})
+        hashes1 = q.hashes()
 
         # ------------------------------------------------------------ S10: sessao forjada (celula e login da sessao)
-        # o que barra a DIGITACAO e celula travada em aba protegida. (Escrita por COM nao
-        # serve de prova: com UserInterfaceOnly a protecao deixa passar automacao.)
-        bloqueado = q.nome('currentPapel').Locked is True and bool(us.ProtectContents)
+        cfg = q.wb.Worksheets('Cfg_Integracao')
+        bloqueado = q.nome('currentPapel').Locked is True and bool(cfg.ProtectContents)
         # defesa em profundidade 1: papel forcado na celula -> o papel vem da tabela
-        us.Unprotect(SENHA_PROT)
+        cfg.Unprotect(SENHA_PROT)
         q.nome('currentPapel').Value = 'ADM'
         q.run('mSeguranca.ReprotectAll')
-        msg10a = q.cadastrar('QA_FORJADO', 'x2#Abcdef', 'ADM')
+        q.run('mSeguranca.UnprotectAll')
+        a10 = bool(q.wb.Worksheets('Configuração').ProtectContents)
         # defesa em profundidade 2: LOGIN da sessao forcado para o ADM -> a ancora em memoria e do DoLogin
-        h_ana = q.usuario('QA_ANA')['hash']
-        us.Unprotect(SENHA_PROT)
+        cfg.Unprotect(SENHA_PROT)
         q.nome('currentUser').Value = 'QA_ADM'
         q.nome('currentPapel').Value = 'ADM'
         q.run('mSeguranca.ReprotectAll')
-        msg10b = q.cadastrar('QA_ANA', NOVAS['QA_FORJA'], 'ANALISTA')
-        reg('S10 Sessão forjada: célula travada; papel forçado → papel vem da tabela; login forçado para o ADM → "sessão inválida", hash intacto',
-            bloqueado and q.usuario('QA_FORJADO') is None and so_adm in msg10a
-            and 'Sessao invalida' in msg10b and q.usuario('QA_ANA')['hash'] == h_ana,
-            {'celula_bloqueada': bloqueado, 'msg_papel': msg10a, 'msg_login': msg10b})
+        q.run('mSeguranca.UnprotectAll')
+        b10 = bool(q.wb.Worksheets('Configuração').ProtectContents)
+        reg('S10 Sessão forjada: célula travada; papel forçado → papel vem da tabela; login forçado para o ADM → a âncora '
+            'em memória recusa; nada é desprotegido',
+            bloqueado and a10 and b10, {'celula_bloqueada': bloqueado, 'papel_forcado_continua_protegido': a10,
+                                        'login_forcado_continua_protegido': b10})
 
         # ------------------------------------------------------------ S11/S12: logout, TECNICO e Alt+F8
         m = q.log_linhas()
@@ -236,50 +244,26 @@ def executar(produto, caminho, saida):
         visiveis = [ws.Name for ws in q.wb.Worksheets if ws.Visible == -1]
         reg('S11 Logout limpa a sessão (LOGOUT na trilha); UnlockApp sem login (Alt+F8) não revela nenhuma aba',
             sess == ['', ''] and ev and visiveis == ['Login'], {'sessao': sess, 'visiveis_apos_UnlockApp': visiveis})
-        q.login('QA_TEC', SENHAS['QA_TEC'])
-        h_tec = q.usuario('QA_TEC')['hash']
-        msg12a = q.cadastrar('QA_DO_TECNICO', 'x3#Abcdef', 'TÉCNICO')
-        msg12b = q.cadastrar('QA_TEC', 'x4#Abcdef', '')
+        u12, p12, _ = q.login('QA_TEC', SENHAS['QA_TEC'])
         q.run('mSeguranca.UnprotectAll')                 # Alt+F8 de um TECNICO
         ainda = bool(us.ProtectContents) and bool(q.wb.Worksheets('Configuração').ProtectContents)
-        hashes1 = {i: str(us.Cells(i, 4).Value or '').lower() for i in range(4, 54)}
-        reg('S12 TÉCNICO: não cria usuário, não troca a própria senha, UnprotectAll (Alt+F8) não desprotege nada; '
-            'nenhum hash mudou sob sessão TÉCNICO/ANALISTA',
-            q.usuario('QA_DO_TECNICO') is None and so_adm in msg12a and so_adm in msg12b
-            and q.usuario('QA_TEC')['hash'] == h_tec and ainda and mesmas_senhas(hashes0, hashes1),
-            {'msg_criar': msg12a, 'msg_propria': msg12b, 'abas_continuam_protegidas': ainda,
-             'hashes_inalterados': mesmas_senhas(hashes0, hashes1)})
+        reg('S12 TÉCNICO: entra como TÉCNICO; UnprotectAll (Alt+F8) não desprotege nada; nenhum hash mudou',
+            p12 == 'TÉCNICO' and ainda and q.hashes() == hashes1,
+            {'sessao': [u12, p12], 'abas_continuam_protegidas': ainda})
         q.run('mSeguranca.Logout')
 
-        # ------------------------------------------------------------ S13/S14: ADM
+        # ------------------------------------------------------------ S13/S14: ADM e login repetido
         u, p, _ = q.login('QA_ADM', SENHAS['QA_ADM'])
-        m = q.log_linhas()
-        msg13a = q.cadastrar('QA_TEC2', NOVAS['QA_TEC2'], 'Tecnico')
-        t2 = q.usuario('QA_TEC2')
-        msg13b = q.cadastrar('QA_TEC2', NOVAS['QA_ADM_RESET'], 'ANALISTA')
-        msg13c = q.cadastrar('QA_ADM', NOVAS['QA_ADM_PROPRIA'], '')
-        evs = q.eventos(m)
-        criado = [e for e in evs if e['acao'] == 'USUARIO_CRIADO']
-        alterado = [e for e in evs if e['acao'] == 'USUARIO_ALTERADO']
-        propria = [e for e in evs if e['acao'] == 'SENHA_PROPRIA_ALTERADA']
-        reg('S13 ADM cria TÉCNICO ("Tecnico" normalizado), redefine senha e função de outro e troca a própria: tudo aceito e na trilha',
-            p == 'ADM' and t2 is not None and t2['papel'] == 'TÉCNICO' and confere(NOVAS['QA_TEC2'], t2['hash'])
-            and q.usuario('QA_TEC2')['papel'] == 'ANALISTA' and confere(NOVAS['QA_ADM_RESET'], q.usuario('QA_TEC2')['hash'])
-            and confere(NOVAS['QA_ADM_PROPRIA'], q.usuario('QA_ADM')['hash']) and q.val('cadSenha') == ''
-            and criado and criado[-1]['st_novo'] == 'TÉCNICO'
-            and alterado and alterado[-1]['st_ant'] == 'TÉCNICO' and alterado[-1]['st_novo'] == 'ANALISTA' and propria,
-            {'msgs': [msg13a, msg13b, msg13c]})
-        # unico ADM: nesta copia, os outros ADM viram ANALISTA (nada e salvo)
-        us.Unprotect(SENHA_PROT)
-        outros = []
-        for i in range(4, 54):
-            if us.Cells(i, 1).Value and str(us.Cells(i, 1).Value).upper() != 'QA_ADM' and str(us.Cells(i, 3).Value).upper() == 'ADM':
-                us.Cells(i, 3).Value = 'ANALISTA'
-                outros.append(i)
-        q.run('mSeguranca.ReprotectAll')
-        msg14 = q.cadastrar('QA_ADM', NOVAS['QA_ADM_PROPRIA'], 'ANALISTA')
-        reg('S14 Último ADM não se rebaixa (o sistema ficaria sem administrador)',
-            q.usuario('QA_ADM')['papel'] == 'ADM' and 'unico ADM' in msg14, {'msg': msg14, 'outros_adm_na_copia': len(outros)})
+        q.run('mSeguranca.UnprotectAll')
+        aberto = not q.wb.Worksheets('Configuração').ProtectContents
+        reg('S13 Cargo ADMIN do cadastro = papel ADM: entra e desprotege as abas técnicas',
+            u == 'QA_ADM' and p == 'ADM' and aberto, {'sessao': [u, p], 'configuracao_desprotegida': aberto})
+        q.run('mSeguranca.Logout')
+        q.add_prof('qa_ana', 'ADM', 'Outra#2026q')                    # mesmo login (outra caixa) com papel maior
+        u14, p14, msg14 = q.login('QA_ANA', SENHAS['QA_ANA'])
+        u14b, p14b, _ = q.login('qa_ana', 'Outra#2026q')
+        reg('S14 Login repetido na tabela (outra caixa): nenhum dos dois entra -- ninguém ganha papel por homônimo',
+            u14 == '' and u14b == '', {'msg': msg14, 'sessoes': [u14, p14, u14b, p14b]})
 
         # ------------------------------------------------------------ S15: Modo Desenvolvedor
         m = q.log_linhas()
@@ -319,17 +303,11 @@ def gravar_em_sessao(caminho):
     shutil.copy2(caminho, tmp)
     q = Seg(tmp)
     try:
-        us = q.us
         try:
             q.wb.Unprotect(SENHA_PROT)
         except Exception:
             pass
-        us.Unprotect(SENHA_PROT)
-        i = [i for i in range(4, 54) if not us.Cells(i, 1).Value][0]
-        us.Cells(i, 1).Value = 'QA_ADM'
-        us.Cells(i, 2).Value = 'QA ADM'
-        us.Cells(i, 3).Value = 'ADM'
-        us.Cells(i, 4).Value = sha(SENHAS['QA_ADM'])
+        q.add_prof('QA_ADM', 'ADM', SENHAS['QA_ADM'])
         q.run('mSeguranca.LockApp')
         sess0 = q.run('mSeguranca.SessaoAtiva')
         u, p, _ = q.login('QA_ADM', SENHAS['QA_ADM'])
