@@ -132,6 +132,7 @@ Public Function AtualizarProfissionais() As String
             End If
         Next j
         lo.DataBodyRange.Rows.RowHeight = 42
+        lo.DataBodyRange.Locked = True                    ' a copia da assinatura traz o Locked=False da coluna E do central
         lo.ListColumns(UC_HASH).DataBodyRange.NumberFormat = "@"
         lo.ListColumns(UC_HASH).DataBodyRange.FormulaHidden = True     ' nem pela barra de formulas (aba protegida)
     End If
