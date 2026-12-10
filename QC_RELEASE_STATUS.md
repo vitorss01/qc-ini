@@ -3,6 +3,14 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
+> **10/12/2026 (noite) — ADR-113 (pedido do usuário), commit `05056f3`:**
+> - **O que muda:** a aba Usuarios vira "Profissionais Registrados", uma cópia do `tb_registro_usuários` do central (Power Query + imagens), atualizada pelo botão ATUALIZAR PROFISSIONAIS. A Liberação passa a ser por corrida: INICIADO (técnico) e FINALIZADO (analista/ADM), com nome completo, data e hora e assinatura, por duplo clique com login e senha. No central: LIBERAR do ADM, REDEFINIR SENHA sem a senha antiga, abas protegidas e coluna ASSINATURA livre.
+> - **Central em produção:** `7681147fd5bdb30e` às 18:12 (backup `_backup_pre_adr113b_2026-12-10_1812`; antes: `7915f1dd`, backup `_backup_pre_adr113_2026-12-10_1436`).
+> - **Testes em cópia:** qa_adr113 8/0 (Hema e Bio); qa_cadastro_adr113 10/0. Na Bio: qa_seguranca, liberacao_run, inativar_ux, lotes_auto, adr084, adr085, adr089, adr090, adr107 e fluxo_manual OK. O qa_adr087 V02 (botão adr102_liberar sobre um texto do Painel) já falhava em 03/12, com evidência idêntica: não é regressão.
+> - **Revisão adversarial:** 4 achados confirmados e corrigidos: aba salva sem proteção pelo Ctrl+B; somente leitura; reinstalação do central; caminho absoluto na entrega. P3 no BK-49.
+> - **Em andamento:** `entregar.py Hematologia Bioquimica --direcionada` (28 suítes, log em `%TEMP%\qcw\entrega113.log`).
+> - **Falta (usuário):** nenhum profissional tem senha no central. O ADMIN faz o primeiro acesso em LIBERAR (senha + confirmar), e cada um cria a sua em REDEFINIR SENHA. Depois, ATUALIZAR PROFISSIONAIS nos QCs (há o botão na tela de login).
+
 > **10/12/2026 (tarde) — ADR-112, nos DOIS produtos:**
 > - **O que corrige:** um lote novo já ganhava o bloco completo na aba Analitos, mas os botões de abrir/recolher dos blocos novos ficavam presos nas linhas ocultas do bloco de cima, e o clique podia abrir o bloco errado. Agora os botões ficam sempre no cabeçalho do próprio lote e o clique identifica o bloco pelo nome do botão.
 > - **Produção:** Hema `ae3ff38f0c11121a…` (backup `_backup_pre_integracao_2026-12-10_1247`) e Bio `3e61d9712b24866e…` (backup `_backup_pre_integracao_2026-12-10_1254`). A Bio passa a ter também os ADR-109, 110 e 111.
