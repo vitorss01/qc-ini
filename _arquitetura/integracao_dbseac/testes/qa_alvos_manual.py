@@ -505,7 +505,7 @@ def executar(produto, caminho, saida):
                     and len(cand) == len(tr) and not outro,
                     'retorno': r_, 'W': w[:220], 'divergencias': div[:6], 'trilha': [len(tr), n_alt], 'oraculo': ora_}
 
-        ev = so_um_campo(2, d_ini, fim_aceit, '2|SIM|SIM', 'ACEITAVEL')
+        ev = so_um_campo(2, d_ini, fim_aceit, '2|1|SIM|SIM', 'ACEITAVEL')
         reg('M01 Transferir so a Media (2): so a Media muda (= oraculo), o DP fica; CONDICAO_Nk com a marca por campo; origem '
             '[MEDIA]; trilha so da Media', ev['ok'], ev)
         ev = so_um_campo(3, d_ini, fim_temp, '3|SIM|SIM', 'TEMPORARIO')
@@ -662,7 +662,7 @@ def executar(produto, caminho, saida):
         m4 = []
         for _ in range(2):
             escrever_secao(lote, d_ini, fim_aceit)
-            resp('2|SIM|SIM')
+            resp('2|1|SIM|SIM')
             r_m4 = txt(run('AplicarAlvos'))
             resp('')
             lin = linha_ls()

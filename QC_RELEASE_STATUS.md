@@ -3,6 +3,15 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
+> **10/12/2026:** três hotfixes na **Hematologia**, pedidos pelo usuário para o lote 630911 (sem alvos). Bio com o mesmo código no próximo gate (`qa_adr111` entrou nas SUITES_DO_LOTE).
+> - **ADR-109:** o INSERIR TODOS cria a linha do lote cadastrado na LotesStore.
+> - **ADR-110:** "só a Média" num lote sem DP avisava nada. Sem DP, o Painel fica SEM MÉDIA/DP, sem limites e sem Westgard; agora a macro avisa.
+> - **ADR-111:** "só a Média" pergunta: manter o DP, usar o DP do LOTE ANTERIOR (o cadastrado imediatamente antes; um DP de TESTE é avisado e continua TESTE) ou usar o DP do período.
+> - **Produção Hema:** `d40d4fa283b01b43…` desde 11:46, backup `_backup_pre_integracao_2026-12-10_1146`.
+> - **Regressão:** qa_adr111 11/0, qa_alvos_manual 35/0, qa_adr103 21/0, qa_linhas_alvo 10/0. Revisão independente (VBA + CQ) com os achados corrigidos.
+> - **Achado de dados:** na Hema, os lotes 528211 a 625311 só têm Média/DP de TESTE (ADR-076, 1,5×). O único DP real anterior é o do 522611.
+> - **Falta (usuário):** refazer o INSERIR TODOS no 630911.
+
 > **09/12/2026:** a **entrega 54 (ADR-108)** está **em produção nos dois desde 09/12 20:43** (Bio `77cb826b616051a7…`, Hema `bffdc5c5c787e031…`; backups `_backup_pre_integracao_2026-12-09_2043`; código `89ce08d` + correção da trava de sha). Conteúdo: senha das abas fora do repositório (`senha_abas.py` + `.senha_abas.secrets`, rechaveada), mapa do CEQ sincronizado com os analitos (CAP e Controllab), aviso no Painel (M3) quando o provedor escolhido não tem resultados. Gate: 34 suítes direcionadas OK nos dois; troca feita por `trocar_producao.py` porque a trava da cópia original não previa a rechaveação (defeito da ferramenta, corrigido). Usuários da central chegam aos dois (8/8, papéis corretos); **SENHA_HASH vazio na central: o ADMIN precisa definir as senhas em CADASTRAR / REDEFINIR SENHA**. Falta (usuário): tornar o repositório privado. BK-46 resolvido pelo ADR-108; BK-47 novo (P3).
 
 > **04/12/2026:** a entrega 53 (T52-1, sobre a 51 e a 52) está **em produção nos dois desde 04/12** (Bio `9c0f1548…`, Hema `12c1b068…`; código `e6cab29`). Relatório de release: `_arquitetura/agentes/relatorios/2026-12-04_RELEASE_entregas51_53.md`, **RC APROVADO PARA ENTREGA com ressalvas**. ATUALIZAR DADOS feito às 20:30 (Bio `a72a6143…`, Hema `c117cfe1…`). Falta: o ADM preencher o mapa do Controllab (T52-2); senhas das abas e repositório privado (usuário, na conclusão).

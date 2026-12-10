@@ -106,3 +106,11 @@ O hash muda a cada gravação no laboratório (uso normal). Para conferir a vers
 
 Base: produção salva às 10:50 (`0bdd41371330273d…`), com o código do ADR-109. Instalado pelo `instalar_adr109.py` (instala
 toda a fonte). Regressão: qa_adr103 21/0 e qa_alvos_manual 35/0. A Bioquímica recebe no próximo gate.
+
+## 10/12/2026 11:46 — hotfix ADR-111 (só Hematologia)
+| Produto | sha256 | Backup |
+|---|---|---|
+| Hematologia | `d40d4fa283b01b43…` | `_backup_pre_integracao_2026-12-10_1146` |
+
+Base: produção `e634915366a7d198…` (ADR-110). Regressão numa cópia: qa_adr111 11/0, qa_alvos_manual 35/0,
+qa_adr103 21/0, qa_linhas_alvo 10/0. A Bioquímica recebe no próximo gate (qa_adr111 entrou nas SUITES_DO_LOTE).

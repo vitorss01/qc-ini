@@ -170,7 +170,7 @@ End Function
 
 ' Adendo ADR-102: o que transferir. 1 = Media e DP (padrao), 2 = so a Media, 3 = so o DP; 0 = cancelado (Cancelar,
 ' vazio ou outra resposta). Sem resposta guardada e sem gente olhando: 0 (nada e gravado).
-Private Function PerguntarModo(ByVal msg As String) As Long
+Private Function PerguntarModo(ByVal msg As String, Optional ByVal padrao As String = "1") As Long
     Dim r As String
     mUltimaPergunta = msg
     If Not mRespostas Is Nothing Then
@@ -181,7 +181,7 @@ Private Function PerguntarModo(ByVal msg As String) As Long
         End If
     End If
     If Not Application.Interactive Then Exit Function
-    r = Trim$(InputBox(msg, TITULO_CX, "1"))
+    r = Trim$(InputBox(msg, TITULO_CX, padrao))
 decidir:
     Select Case r
         Case "1": PerguntarModo = 1
@@ -218,6 +218,133 @@ Private Function NiveisSemOutro(ByVal lote As String, ByVal an As String, ByVal 
         End If
     Next nv
     NiveisSemOutro = t
+End Function
+
+' ADR-111: texto livre (InputBox). Resposta de teste "PADRAO" (ou vazia) = o padrao oferecido. Cancelar = "".
+Private Function PerguntarTexto(ByVal msg As String, ByVal padrao As String) As String
+    Dim r As String
+    mUltimaPergunta = msg
+    If Not mRespostas Is Nothing Then
+        If mRespostas.Count > 0 Then
+            r = mRespostas(1)
+            mRespostas.Remove 1
+            If r = "PADRAO" Or Len(r) = 0 Then r = padrao
+            PerguntarTexto = Trim$(r)
+            Exit Function
+        End If
+    End If
+    If Not Application.Interactive Then Exit Function
+    PerguntarTexto = Trim$(InputBox(msg, TITULO_CX, padrao))
+End Function
+
+' ADR-111: DP (> 0) do lote x analito x nivel. teste = o DP e de TESTE (ADR-076/078: bit 2 em X..Z, DP sintetico 1,5x
+' "substituir pelos valores corretos"): copiado, ele CONTINUA marcado como TESTE no lote novo.
+Private Function DPDoLoteAnterior(ByVal lote As String, ByVal an As String, ByVal nv As Long, ByRef dp As Double, _
+                                  ByRef teste As Boolean) As Boolean
+    Dim v As Variant, r As Long, vezes As Long
+    dp = 0: teste = False
+    v = mLotes.ValorDoLote(lote, an, 2 * nv)
+    If Not NumOk(v) Then Exit Function
+    If CDbl(v) <= 0 Then Exit Function
+    If mLotes.AlvoDeTeste(lote, an, nv) Then
+        r = LinhaStore(lote, an, vezes)
+        If vezes = 1 Then
+            teste = ((Val(Txt(ThisWorkbook.Worksheets(ABA_LS).Cells(r, LS_C_TESTE1 + nv - 1).Value)) And 2) <> 0)
+        End If
+    End If
+    dp = CDbl(v)
+    DPDoLoteAnterior = True
+End Function
+
+' ADR-111: o lote tem DP (> 0) em algum nivel de algum dos analitos? nTeste / nTotal: quantos desses DPs sao de TESTE.
+Private Function LoteTemDP(ByVal lote As String, ByVal nomes As Variant, Optional ByRef nTeste As Long, _
+                           Optional ByRef nTotal As Long) As Boolean
+    Dim i As Long, nv As Long, d As Double, t As Boolean
+    nTeste = 0: nTotal = 0
+    For i = LBound(nomes) To UBound(nomes)
+        If Len(Trim$(CStr(nomes(i)))) > 0 Then
+            For nv = 1 To NLV()
+                If DPDoLoteAnterior(lote, Trim$(CStr(nomes(i))), nv, d, t) Then
+                    nTotal = nTotal + 1
+                    If t Then nTeste = nTeste + 1
+                End If
+            Next nv
+        End If
+    Next i
+    LoteTemDP = (nTotal > 0)
+End Function
+
+' ADR-111: lote anterior sugerido = o cadastrado (Configuracao, regLoteCol, ordem do cadastro) mais perto ANTES do lote,
+' que tenha DP (> 0, mesmo de TESTE: a pergunta avisa) de algum dos analitos. "" se nao houver.
+Public Function LoteAnteriorSugerido(ByVal lote As String, ByVal nomes As Variant) As String
+    Dim vals As Variant, i As Long, pos As Long, t As String
+    On Error Resume Next
+    vals = ThisWorkbook.Names("regLoteCol").RefersToRange.Value
+    On Error GoTo 0
+    If IsEmpty(vals) Then Exit Function
+    For i = 1 To UBound(vals, 1)
+        If StrComp(mLotes.LoteCanonico(Txt(vals(i, 1))), lote, vbTextCompare) = 0 Then pos = i: Exit For
+    Next i
+    If pos = 0 Then Exit Function                   ' lote fora do cadastro: sem sugestao (o usuario digita)
+    For i = pos - 1 To 1 Step -1
+        t = mLotes.LoteCanonico(Txt(vals(i, 1)))
+        If Len(t) > 0 And StrComp(t, lote, vbTextCompare) <> 0 Then
+            If LoteTemDP(t, nomes) Then LoteAnteriorSugerido = t: Exit Function
+        End If
+    Next i
+End Function
+
+' ADR-111 (pedido do usuario 10/12): "so a Media" pergunta o que fazer com o DP.
+' Devolve 1 = manter o DP atual do lote, 2 = DP do lote anterior (loteAnt preenchido e conferido), 3 = DP do periodo
+' (vira Media e DP), 0 = cancelado. erro <> "" = lote anterior invalido (nada deve ser gravado).
+Private Function PerguntarDPdaMedia(ByVal lote As String, ByVal nomes As Variant, ByVal semTxt As String, _
+                                    ByVal nSem As Long, ByRef loteAnt As String, ByRef erro As String) As Long
+    Dim msg As String, op As Long, sug As String, r As String, i As Long, nCom As Long, nT As Long, nTot As Long
+    Dim nv As Long, v As Variant, tem As Boolean
+    loteAnt = "": erro = ""
+    sug = LoteAnteriorSugerido(lote, nomes)
+    For i = LBound(nomes) To UBound(nomes)           ' analitos que JA tem DP (> 0) em pelo menos um nivel
+        If Len(Trim$(CStr(nomes(i)))) > 0 Then
+            tem = False
+            For nv = 1 To NLV()
+                v = mLotes.ValorDoLote(lote, Trim$(CStr(nomes(i))), 2 * nv)
+                If NumOk(v) Then
+                    If CDbl(v) > 0 Then tem = True
+                End If
+            Next nv
+            If tem Then nCom = nCom + 1
+        End If
+    Next i
+    msg = "Só a Média vai para o lote " & lote & ". E o DP?" & vbCrLf & vbCrLf & _
+          "1 = manter o DP que já está registrado neste lote" & vbCrLf & _
+          "2 = usar o DP do LOTE ANTERIOR" & IIf(Len(sug) > 0, " (sugerido: " & sug & ")", "") & vbCrLf & _
+          "3 = gravar Média E DP do período (o DP do período substitui o atual em todos)" & vbCrLf & vbCrLf
+    If nCom > 0 Then msg = msg & "Já têm DP registrado neste lote: " & nCom & " analito(s) -- as opções 2 e 3 " & _
+          "SUBSTITUEM esse DP." & vbCrLf & vbCrLf
+    If nSem > 0 Then msg = msg & "ATENÇÃO: sem DP neste lote: " & semTxt & ". Com a opção 1 esses ficam SEM limites " & _
+          "(Média ± k·DP) e sem Westgard." & vbCrLf & vbCrLf
+    msg = msg & "Digite 1, 2 ou 3 (Cancelar não grava nada)."
+    op = PerguntarModo(msg, IIf(nSem > 0 And nCom <= 0 And Len(sug) > 0, "2", "1"))
+    If op <> 2 Then PerguntarDPdaMedia = op: Exit Function
+    r = PerguntarTexto("Número do LOTE ANTERIOR de onde copiar o DP (por analito e nível) para o lote " & lote & ":" & _
+                       IIf(Len(sug) > 0, vbCrLf & "(sugerido: " & sug & ", o cadastrado antes dele com DP)", ""), sug)
+    If Len(r) = 0 Then PerguntarDPdaMedia = 0: Exit Function
+    r = mLotes.LoteCanonico(r)
+    If StrComp(r, lote, vbTextCompare) = 0 Then
+        erro = "O lote anterior não pode ser o próprio lote " & lote & "."
+    ElseIf Not mLotes.LoteCadastrado(r) Then
+        erro = "O lote " & r & " não está cadastrado (Configuração)."
+    ElseIf Not LoteTemDP(r, nomes, nT, nTot) Then
+        erro = "O lote " & r & " não tem DP registrado em nenhum dos analitos selecionados."
+    ElseIf nT > 0 Then
+        msg = "ATENÇÃO: no lote " & r & ", " & nT & " de " & nTot & " DP(s) dos analitos selecionados são de TESTE " & _
+              "(preenchimento inicial: DP = 1,5 × DP de outro lote, ""substituir pelos valores corretos"")." & vbCrLf & _
+              vbCrLf & "Copiar esses DPs assim mesmo? Eles continuam marcados como TESTE no lote " & lote & _
+              " (limites calculados, mas com aviso para substituir)." & vbCrLf & vbCrLf & "NÃO = nada é gravado."
+        If Not Perguntar(msg, vbExclamation) Then PerguntarDPdaMedia = 0: Exit Function
+    End If
+    loteAnt = r
+    PerguntarDPdaMedia = 2
 End Function
 
 Private Function TextoSemOutro(ByVal lote As String, ByVal modo As Long, ByVal quais As String) As String
@@ -700,7 +827,8 @@ End Sub
 ' AA:AO e o Audit_Log sao os MESMOS, por analito.
 Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVal modoLote As Long = 0, _
                              Optional ByVal dadosLote As Variant, _
-                             Optional ByVal temporarioAceito As Boolean = False) As String
+                             Optional ByVal temporarioAceito As Boolean = False, _
+                             Optional ByVal loteAntDP As String = "") As String
     Dim ws As Worksheet, lote As String, an As String, ok1 As Boolean, ok2 As Boolean, dIni As Double, dFim As Double
     Dim n() As Long, m() As Double, s() As Double, d0() As Double, d1() As Double, nv As Long, dados As Variant
     Dim vezes As Long, rLs As Long, cond(1 To 3) As String, nGrav As Long, temTemp As Boolean, msg As String
@@ -711,7 +839,10 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
     Dim modo As Long, wAnt As String, herda As String, bitT As Long, condAnt As String
     Dim tM As String, tD As String, novaM As String, novaD As String, condNova(1 To 3) As String
     Dim keepM As Boolean, keepD As Boolean, emLote As Boolean
+    Dim dpA(1 To 3) As Double, temAnt(1 To 3) As Boolean, teAnt(1 To 3) As Boolean, nTesteAnt As Long, nAnt As Long, semAnt As String, antS2 As Variant, erroAnt As String
+    Dim opDP As Long, nomes1(1 To 1) As String
     emLote = (Len(Trim$(anLote)) > 0)
+    loteAntDP = Trim$(loteAntDP)
     If Not SecaoInstalada() Then AplicarAlvos = "ERRO|secao do ADR-102 nao instalada no Painel": Exit Function
     Set ws = Pn()
     lote = LoteSecao()
@@ -783,17 +914,49 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
         mUltimoAviso = "Cancelado: nada foi gravado (nenhuma opção 1, 2 ou 3 escolhida)."
         Exit Function
     End If
-    If Not emLote Then                                  ' ADR-110: lote sem o outro campo nao ganha limite
+    If Not emLote And modo = 2 Then                     ' ADR-111: so a Media -> manter o DP, DP do lote anterior ou do periodo
+        tmp = NiveisSemOutro(lote, an, modo)
+        nomes1(1) = an
+        opDP = PerguntarDPdaMedia(lote, nomes1, IIf(Len(tmp) > 0, an & " (" & tmp & ")", ""), _
+                                  IIf(Len(tmp) > 0, 1, 0), loteAntDP, erroAnt)
+        If opDP = 0 Then
+            AtualizarVistaAlvos dados
+            AplicarAlvos = "CANCELADO|dp"
+            mUltimoAviso = "Cancelado: nada foi gravado (nenhuma opção de DP escolhida)."
+            Exit Function
+        End If
+        If Len(erroAnt) > 0 Then
+            AtualizarVistaAlvos dados
+            AplicarAlvos = Falhar(erroAnt & " Nada foi gravado.")
+            Exit Function
+        End If
+        If opDP = 3 Then modo = 1
+        If opDP <> 2 Then loteAntDP = ""
+    ElseIf Not emLote Then                              ' ADR-110: so o DP num lote sem Media nao ganha limite
         tmp = NiveisSemOutro(lote, an, modo)
         If Len(tmp) > 0 Then
             If Perguntar(an & ": " & TextoSemOutro(lote, modo, tmp), vbExclamation) Then modo = 1
         End If
     End If
+    If modo <> 2 Then loteAntDP = ""
+    ' ADR-111: DP do lote anterior, por nivel (so nos niveis em que a Media e gravada; nivel sem DP no anterior fica como esta)
+    If Len(loteAntDP) > 0 Then
+        For nv = 1 To NLV()
+            If Not Mantido(cond(nv)) Then
+                If DPDoLoteAnterior(loteAntDP, an, nv, dpA(nv), teAnt(nv)) Then
+                    temAnt(nv) = True: nAnt = nAnt + 1
+                    If teAnt(nv) Then nTesteAnt = nTesteAnt + 1
+                End If
+                If Not temAnt(nv) Then semAnt = semAnt & IIf(Len(semAnt) > 0, ", ", "") & "N" & nv
+            End If
+        Next nv
+    End If
     ' confirmacao 1: o que muda
     msg = "Aplicar os alvos do laboratório ao lote " & lote & "?" & vbCrLf & vbCrLf & _
           "Analito: " & an & vbCrLf & "Período: " & periodo & " (todos os equipamentos; só resultados ativos)" & vbCrLf & _
-          "Transferir: " & Choose(modo, "Média e DP", "SÓ A MÉDIA (o DP fica como está)", _
-                                  "SÓ O DP (a Média fica como está)") & vbCrLf
+          "Transferir: " & IIf(modo = 2 And Len(loteAntDP) > 0, "SÓ A MÉDIA do período + DP do lote anterior " & _
+                               loteAntDP, Choose(modo, "Média e DP", "SÓ A MÉDIA (o DP fica como está)", _
+                                  "SÓ O DP (a Média fica como está)")) & vbCrLf
     For nv = 1 To NLV()
         msg = msg & vbCrLf & "N" & nv & ": N = " & n(nv) & " -- " & TextoCondicao(cond(nv))
         If Not Mantido(cond(nv)) Then
@@ -802,8 +965,12 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
                                                " -> " & NumTxt(m(nv)) & "    "
             If CampoNoModo(modo, 2) Then msg = msg & " DP " & NumTxt(mLotes.ValorDoLote(lote, an, 2 * nv)) & _
                                                " -> " & NumTxt(s(nv))
+            If temAnt(nv) Then msg = msg & " DP " & NumTxt(mLotes.ValorDoLote(lote, an, 2 * nv)) & " -> " & _
+                                               NumTxt(dpA(nv)) & " (lote anterior " & loteAntDP & IIf(teAnt(nv), ", TESTE", "") & ")"
         End If
     Next nv
+    If Len(semAnt) > 0 Then msg = msg & vbCrLf & vbCrLf & "O lote anterior " & loteAntDP & " não tem DP em " & semAnt & _
+          ": nesse(s) nível(is) o DP fica como está."
     msg = msg & vbCrLf & vbCrLf & "Os valores ficam gravados (estáticos) na LotesStore: mudar o lote ou as datas " & _
           "depois não muda o alvo gravado."
     If emLote Then
@@ -851,6 +1018,13 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
         End If
     Next nv
     origem = "MANUAL " & Format$(agora, "dd/mm/yyyy hh:nn:ss") & " " & quemTxt & ": " & partes & " [" & ModoTxt(modo) & "]"
+    If nAnt > 0 Then
+        tmp = ""
+        For nv = 1 To NLV()
+            If temAnt(nv) Then tmp = tmp & IIf(Len(tmp) > 0, ", ", "") & "N" & nv & IIf(teAnt(nv), " (TESTE)", "")
+        Next nv
+        origem = origem & "; DP " & tmp & " do lote anterior " & loteAntDP & " (EXCECAO TEMPORARIA)"
+    End If
     ' a origem W e uma so para a linha: o que NAO foi trocado (campo fora do modo ou nivel mantido) e era temporario
     ' (marca do campo no CONDICAO_Nk anterior, AA:AO) continua temporario -- a marca POR CAMPO e mantida no
     ' CONDICAO_Nk novo e herdada na origem; o aviso amarelo so sai quando tudo o que era temporario for substituido
@@ -865,12 +1039,13 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
             If cond(nv) = "TEMPORARIO" Then herda = "TEMPORARIO" Else herda = ""
             If CampoNoModo(modo, 1) Then novaM = herda
             If CampoNoModo(modo, 2) Then novaD = herda
+            If temAnt(nv) Then novaD = "EXCECAO"                     ' ADR-111: DP de outro lote = excecao temporaria
             ' condicao propria: a do N quando um campo transferido e proprio; senao a que o campo mantido ja tinha
             If Len(herda) = 0 Then herda = cond(nv) Else herda = CondPropria(condAnt)
             condNova(nv) = CondicaoDasMarcas(novaM, novaD, herda)
         End If
         keepM = (Mantido(cond(nv)) Or Not CampoNoModo(modo, 1)) And Len(tM) > 0
-        keepD = (Mantido(cond(nv)) Or Not CampoNoModo(modo, 2)) And Len(tD) > 0
+        keepD = (Mantido(cond(nv)) Or Not CampoNoModo(modo, 2)) And Len(tD) > 0 And Not temAnt(nv)
         tmp = ""
         If keepM And keepD And tM = tD Then
             tmp = "Media e DP (" & MarcaOrigem(tM) & ")"
@@ -904,6 +1079,16 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
                     ModoTxt(modo) & "; " & quemTxt & ")."
                 nAlt = nAlt + 1
             End If
+            If temAnt(nv) Then                                       ' ADR-111: DP copiado do lote anterior
+                antS = mLotes.GravarParametroStore(lote, an, 2 * nv, dpA(nv), esp, origem)
+                If CStr(antS) <> CStr(dpA(nv)) Then
+                    mAuditoria.Auditar mAuditoria.CAT_CONFIG, "PARAMETRO_LOTE_DP_LOTE_ANTERIOR", MODULO, 0, Empty, "", lote, nv, _
+                        an, antS, dpA(nv), "", "", "DP N" & nv, "DP N" & nv & " do lote " & lote & " = DP N" & nv & _
+                        " do lote anterior " & loteAntDP & " (LotesStore; so a Media do periodo; EXCECAO TEMPORARIA" & _
+                        IIf(teAnt(nv), "; DP de TESTE, continua TESTE", "") & "; " & quemTxt & ")."
+                    nAlt = nAlt + 1
+                End If
+            End If
         End If
     Next nv
     ' origem (W) e bits TESTE (X..Z) mesmo quando o valor era igual (GravarParametroStore so mexe neles quando muda);
@@ -917,7 +1102,8 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
         If Not Mantido(cond(nv)) Then
             bitT = Val(Txt(ls.Cells(rLs, LS_C_TESTE1 + nv - 1).Value))
             If CampoNoModo(modo, 1) Then bitT = bitT And Not 1
-            If CampoNoModo(modo, 2) Then bitT = bitT And Not 2
+            If CampoNoModo(modo, 2) Or temAnt(nv) Then bitT = bitT And Not 2
+            If teAnt(nv) Then bitT = bitT Or 2                       ' ADR-111: DP de TESTE copiado continua TESTE
             If bitT > 0 Then ls.Cells(rLs, LS_C_TESTE1 + nv - 1).Value = bitT Else ls.Cells(rLs, LS_C_TESTE1 + nv - 1).ClearContents
             k = LS_C_AUD1 + (nv - 1) * LS_AUD_N
             ls.Cells(rLs, k).Value = n(nv)
@@ -932,7 +1118,8 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
     Application.EnableEvents = ev
     mLotes.InvalidarLotes
     If emLote Then
-        AplicarAlvos = "OK|" & nGrav & "|" & nAlt & "|" & conds & "|" & ModoTxt(modo)
+        AplicarAlvos = "OK|" & nGrav & "|" & nAlt & "|" & conds & "|" & ModoTxt(modo) & _
+            IIf(Len(loteAntDP) > 0, "|DPANT=" & nAnt & "/" & IIf(Len(semAnt) > 0, UBound(Split(semAnt, ",")) + 1, 0), "")
         Exit Function
     End If
     If StrComp(lote, mLotes.LoteEmTela(), vbTextCompare) = 0 Then mLotes.CarregarParametrosView lote
@@ -945,11 +1132,16 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
     dentroOp = False
     msg = "Alvos gravados no lote " & lote & " (" & an & "): " & nGrav & " nível(is), " & nAlt & " valor(es) alterado(s)." & _
           vbCrLf & "Transferido: " & Choose(modo, "Média e DP", "só a Média", "só o DP") & "." & _
+          IIf(nAnt > 0, vbCrLf & "DP copiado do lote anterior " & loteAntDP & " em " & nAnt & " nível(is) " & _
+              "(exceção temporária)" & IIf(nTesteAnt > 0, "; " & nTesteAnt & " deles de TESTE (continuam TESTE: substituir)", "") & _
+              ".", "") & _
+          IIf(Len(semAnt) > 0, vbCrLf & "Sem DP no lote anterior (DP ficou como estava): " & semAnt & ".", "") & _
           IIf(temTemp, vbCrLf & vbCrLf & "Nível(is) com N < " & rec & " gravado(s) como TEMPORÁRIO: refaça quando houver " & _
               "resultados suficientes.", "") & _
           IIf(temAceit, vbCrLf & vbCrLf & "N aceitável; o ideal é N >= " & ideal & ".", "")
-    Avisar msg, IIf(temTemp, vbExclamation, vbInformation)
-    AplicarAlvos = "OK|" & nGrav & "|" & nAlt & "|" & conds & "|" & ModoTxt(modo)
+    Avisar msg, IIf(temTemp Or nAnt > 0, vbExclamation, vbInformation)
+    AplicarAlvos = "OK|" & nGrav & "|" & nAlt & "|" & conds & "|" & ModoTxt(modo) & _
+        IIf(Len(loteAntDP) > 0, "|DPANT=" & nAnt & "/" & IIf(Len(semAnt) > 0, UBound(Split(semAnt, ",")) + 1, 0), "")
     Exit Function
 falha:
     nE = Err.Number: sE = Err.Description
@@ -1040,6 +1232,7 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
     Dim r As String, nOk As Long, nErr As Long, nFora As Long, det As String, bloqTxt As String, tempTxt As String
     Dim visto As Object, grav As Boolean, dentroOp As Boolean, sE As String
     Dim semOutro() As Boolean, nSem As Long, semTxt As String, tmpS As String, completar As Boolean
+    Dim opDP As Long, loteAnt As String, erroAnt As String, nomesG() As String, nDPAnt As Long, sAnt As String
     If Not SecaoInstalada() Then AplicarAlvosVarios = "ERRO|secao do ADR-102 nao instalada no Painel": Exit Function
     lote = LoteSecao()
     If Len(lote) = 0 Or UCase$(lote) = "TODOS" Then
@@ -1144,11 +1337,33 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
             End If
         End If
     Next i
-    If nSem > 0 Then completar = Perguntar(nSem & " analito(s) -- " & TextoSemOutro(lote, modo, semTxt), vbExclamation)
+    If modo = 2 Then                                    ' ADR-111: so a Media -> o que fazer com o DP (uma pergunta para todos)
+        ReDim nomesG(1 To nA)
+        For i = 1 To nA
+            If estado(i) = "GRAVAVEL" Then nomesG(i) = nomes(i)
+        Next i
+        opDP = PerguntarDPdaMedia(lote, nomesG, semTxt, nSem, loteAnt, erroAnt)
+        If opDP = 0 Then
+            AplicarAlvosVarios = "CANCELADO|dp"
+            mUltimoAviso = "Cancelado: nada foi gravado (nenhuma opção de DP escolhida)."
+            Exit Function
+        End If
+        If Len(erroAnt) > 0 Then
+            AplicarAlvosVarios = Falhar(erroAnt & " Nada foi gravado.")
+            Exit Function
+        End If
+        If opDP = 3 Then modo = 1
+        If opDP <> 2 Then loteAnt = ""
+        nSem = 0                                        ' o aviso de "sem DP" ja foi dado nesta pergunta
+    ElseIf nSem > 0 Then
+        completar = Perguntar(nSem & " analito(s) -- " & TextoSemOutro(lote, modo, semTxt), vbExclamation)
+    End If
     msg = "Aplicar os alvos do laboratório a VÁRIOS analitos do lote " & lote & "?" & vbCrLf & vbCrLf & _
           "Período (o mesmo para todos): " & periodo & " (todos os equipamentos; só resultados ativos)" & vbCrLf & _
-          "Transferir: " & Choose(modo, "Média e DP", "SÓ A MÉDIA (o DP fica como está)", _
-                                  "SÓ O DP (a Média fica como está)") & vbCrLf & _
+          "Transferir: " & IIf(modo = 2 And Len(loteAnt) > 0, "SÓ A MÉDIA do período + DP do LOTE ANTERIOR " & _
+                               loteAnt & " (por analito e nível; exceção temporária)", _
+                               Choose(modo, "Média e DP", "SÓ A MÉDIA (o DP fica como está)", _
+                                  "SÓ O DP (a Média fica como está)")) & vbCrLf & _
           "Analitos selecionados: " & nA & vbCrLf & "Podem ser gravados: " & nOkPrev & _
           IIf(nTemp > 0, " (" & nTemp & " com nível de N < " & rec & ": TEMPORÁRIO)", "") & vbCrLf & _
           IIf(nBloq > 0, "Ficam de fora (nada é alterado): " & nBloq & " -- " & bloqTxt & vbCrLf, "") & vbCrLf & _
@@ -1177,8 +1392,15 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
                 nFora = nFora + 1
                 r = "CANCELADO|temporario"
             Else
-                r = AplicarAlvos(nomes(i), IIf(semOutro(i) And completar, 1, modo), dados, aceita)
+                r = AplicarAlvos(nomes(i), IIf(semOutro(i) And completar, 1, modo), dados, aceita, loteAnt)
                 If Left$(r, 3) = "OK|" Then nOk = nOk + 1 Else nErr = nErr + 1
+                If InStr(r, "|DPANT=") > 0 Then
+                    tmpS = Mid$(r, InStr(r, "|DPANT=") + 7)         ' "copiados/niveis gravados sem DP no anterior"
+                    If Val(tmpS) > 0 Then nDPAnt = nDPAnt + 1
+                    If InStr(tmpS, "/") > 0 Then
+                        If Val(Mid$(tmpS, InStr(tmpS, "/") + 1)) > 0 Then sAnt = sAnt & IIf(Len(sAnt) > 0, ", ", "") & nomes(i)
+                    End If
+                End If
             End If
         Else
             r = estado(i)
@@ -1189,7 +1411,8 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
     mSilencioso = False
     mAuditoria.Auditar mAuditoria.CAT_CONFIG, "PARAMETRO_LOTE_CALCULADO_VARIOS", MODULO, 0, Empty, "", lote, 0, "", _
         "", nOk & " gravado(s)", "", "", "Varios analitos", "Aplicar alvos a varios analitos do lote " & lote & _
-        " (" & periodo & "; " & ModoTxt(modo) & "; " & Quem() & "): " & det
+        " (" & periodo & "; " & ModoTxt(modo) & IIf(Len(loteAnt) > 0, "; DP do lote anterior " & loteAnt, "") & "; " & _
+        Quem() & "): " & det
     mLotes.InvalidarLotes
     If StrComp(lote, mLotes.LoteEmTela(), vbTextCompare) = 0 Then mLotes.CarregarParametrosView lote
     mEstatistica.InvalidarParametros
@@ -1203,6 +1426,9 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
           "Transferido: " & Choose(modo, "Média e DP", "só a Média", "só o DP") & _
           IIf(nSem > 0 And completar, " (Média e DP nos " & nSem & " analito(s) que não tinham " & _
               IIf(modo = 2, "DP", "Média") & ")", "") & "." & _
+          IIf(Len(loteAnt) > 0, vbCrLf & "DP copiado do lote anterior " & loteAnt & " em " & nDPAnt & " analito(s) " & _
+              "(exceção temporária)." & IIf(Len(sAnt) > 0, " Sem DP no lote anterior (DP ficou como estava): " & _
+              sAnt & ".", ""), "") & _
           IIf(nBloq > 0, vbCrLf & "Fora (nada alterado): " & bloqTxt & ".", "") & _
           IIf(nFora > 0, vbCrLf & "Temporários não confirmados (nada alterado): " & nFora & ".", "") & _
           IIf(nErr > 0, vbCrLf & "Com erro (nada alterado nesses): " & nErr & ". Veja o Audit_Log.", "") & _
