@@ -310,6 +310,55 @@ restaura:
     If nE <> 0 Then Err.Raise nE, "mLotes.GravarParametroStore", sE
 End Function
 
+' ADR-109: o lote esta no cadastro de lotes (regLoteCol)?
+Public Function LoteCadastrado(ByVal lote As String) As Boolean
+    Dim c As Range
+    lote = Trim$(lote)
+    If lote = "" Then Exit Function
+    On Error Resume Next
+    For Each c In ThisWorkbook.Names("regLoteCol").RefersToRange.Cells
+        If StrComp(Trim$(Replace(CStr(c.Value), ".0", "")), lote, vbTextCompare) = 0 Then LoteCadastrado = True: Exit Function
+    Next c
+End Function
+
+' ADR-109: a linha so e criada para lote cadastrado E analito do catalogo (aba Especificacoes)
+Public Function PodeCriarLinhaStore(ByVal lote As String, ByVal analito As String) As Boolean
+    If Len(Trim$(analito)) = 0 Then Exit Function
+    PodeCriarLinhaStore = LoteCadastrado(lote) And IndiceAnalito(Trim$(analito)) > 0
+End Function
+
+' ADR-109 (10/12/2026): lote CADASTRADO (regLoteCol) sem linha na LotesStore para o analito -> cria a linha vazia
+' (lote, posicao, nome, chave), para os alvos do laboratorio (mAlvosRef) poderem gravar. Nao grava Media/DP.
+' Devolve a linha (0 = lote nao cadastrado / analito vazio).
+Public Function GarantirLinhaStore(ByVal lote As String, ByVal analito As String) As Long
+    Dim ws As Worksheet, idx As Object, ult As Long, k As String, r As Long, prot As Boolean, nE As Long, sE As String
+    lote = Trim$(lote): analito = Trim$(analito)
+    If lote = "" Or analito = "" Then Exit Function
+    If Not PodeCriarLinhaStore(lote, analito) Then Exit Function
+    Set ws = ThisWorkbook.Sheets(LS_ABA)
+    Set idx = IndiceStore(ws, ult)
+    k = ChaveLote(lote, analito)
+    If idx.Exists(k) Then GarantirLinhaStore = idx(k): Exit Function
+    r = ult + 1
+    If r > LS_R0 + LS_CAPLINHAS - 1 Then
+        Err.Raise vbObjectError + 491, "mLotes.GarantirLinhaStore", _
+            "LotesStore cheia (" & LS_CAPLINHAS & " linhas). Ampliar LS_CAPLINHAS e os nomes ls*."
+    End If
+    On Error GoTo restaura
+    prot = LiberarEscrita(ws)
+    ws.Cells(r, LS_C_LOTE).NumberFormat = "@"
+    ws.Cells(r, LS_C_LOTE).Value = lote
+    ws.Cells(r, LS_C_IDX).Value = IndiceAnalito(analito)
+    ws.Cells(r, LS_C_NOME).Value = analito
+    ws.Cells(r, LS_C_CHAVE).Value = k
+    GarantirLinhaStore = r
+restaura:
+    nE = Err.Number: sE = Err.Description
+    RestaurarProtecao ws, prot
+    InvalidarLotes
+    If nE <> 0 Then Err.Raise nE, "mLotes.GarantirLinhaStore", sE
+End Function
+
 ' ADR-074: a referencia do lote mudou (ano CLIA/VB no bloco). Atualiza so o retrato (fonte, anos, ETp,
 ' CVTp) da linha que TEM Media/DP; quem e quando dos valores ficam. A mudanca em si vai para a trilha.
 Public Sub AtualizarRetratoStore(ByVal lote As String, ByVal analito As String, ByVal esp As Variant)

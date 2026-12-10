@@ -93,3 +93,8 @@ O hash muda a cada gravação no laboratório (uso normal). Para conferir a vers
 |---|---|---|
 | Bioquímica | `77cb826b616051a7…` | `_backup_pre_integracao_2026-12-09_2043` |
 | Hematologia | `bffdc5c5c787e031…` | `_backup_pre_integracao_2026-12-09_2043` |
+
+## 10/12/2026 09:46 — hotfix ADR-109 (só Hematologia)
+| Produto | sha256 | Backup |
+|---|---|---|
+| Hematologia | `f8053183251c0795…` | `_backup_pre_integracao_2026-12-10_0946` |

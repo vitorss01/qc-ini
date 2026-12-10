@@ -712,6 +712,9 @@ Public Function AplicarAlvos(Optional ByVal anLote As String = "", Optional ByVa
     End If
     ' trava por lote: a chave exata, uma vez so
     rLs = LinhaStore(lote, an, vezes)
+    If vezes = 0 Then                                ' ADR-109: lote cadastrado ganha a linha (vazia) na LotesStore
+        If mLotes.GarantirLinhaStore(lote, an) > 0 Then rLs = LinhaStore(lote, an, vezes)
+    End If
     If vezes = 0 Then
         AplicarAlvos = Falhar("O lote " & lote & " não tem registro de " & an & " na LotesStore (chave " & _
             mLotes.ChaveLote(lote, an) & "). Confira o lote ou cadastre Média/DP no bloco do lote (aba Analitos). " & _
@@ -1051,6 +1054,7 @@ Public Function AplicarAlvosVarios(ByVal lista As String) As String
     For i = 1 To nA
         an = nomes(i)
         LinhaStore lote, an, vezes
+        If vezes = 0 And mLotes.PodeCriarLinhaStore(lote, an) Then vezes = 1   ' ADR-109: a linha e criada ao gravar
         If vezes = 0 Then
             estado(i) = "SEM_REGISTRO"
         ElseIf vezes > 1 Then
