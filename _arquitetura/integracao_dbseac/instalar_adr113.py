@@ -227,6 +227,27 @@ def passo_liberacao(wb):
     lb.Range('A2:H2').Merge()
 
 
+def painel_reancorar(wb):
+    """Graficos do Painel que comecam DENTRO de uma linha preenchida (o N3 da Hema, encaixe numa tela do laboratorio
+    em 10-11/12/2026) descem para o inicio da linha seguinte; a faixa ate o fim do ultimo grafico e repartida igual."""
+    ws = wb.Worksheets('Painel')
+    cos = sorted([co for co in ws.ChartObjects()], key=lambda c: c.Index)
+    if not cos:
+        return
+    prim = min(cos, key=lambda c: c.Top)
+    r = prim.TopLeftCell.Row
+    if not (ws.Rows(r).Top < prim.Top - 1.5 and any(str(v or '').strip() for v in ws.Range(ws.Cells(r, 1), ws.Cells(r, 21)).Value[0])):
+        return
+    vao = 8.0
+    topo = ws.Rows(r + 1).Top
+    ult = max(cos, key=lambda c: c.Top)
+    passo = (ult.Top + ult.Height + vao - topo) / len(cos)
+    for i, co in enumerate(cos):
+        co.Top = topo + i * passo
+        co.Height = passo - vao
+    MUD.append(f'Painel: graficos reancorados na linha {r + 1} (estavam sobre a linha {r})')
+
+
 def main(produto, caminho, central=None):
     caminho = os.path.abspath(caminho)
     if not central:
@@ -252,6 +273,7 @@ def main(produto, caminho, central=None):
         log('2/3. Profissionais Registrados + PROFISSIONAIS')
         passo_liberacao(wb)
         log('4. Liberação por corrida')
+        painel_reancorar(wb)
         # primeira carga completa (com as imagens), como o botao faz
         padrao = os.path.join(os.path.dirname(caminho), ARQ_CENTRAL)
         if os.path.normcase(os.path.abspath(central)) != os.path.normcase(padrao):

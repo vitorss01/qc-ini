@@ -54,6 +54,18 @@ def central_de_teste(origem, pasta):
     return dst
 
 
+def tabela_central(wc):
+    """tb_registro_usuários da copia de teste, com a aba desprotegida (o central de producao vem protegido)."""
+    ws = wc.Worksheets('REGISTRO_DE_USUÁRIOS')
+    for sx in ii.senha_abas.SENHAS_ACEITAS:
+        try:
+            ws.Unprotect(sx)
+            break
+        except Exception:
+            pass
+    return ws.ListObjects('tb_registro_usuários')
+
+
 def rich(c):
     try:
         return bool(c.HasRichDataType)
@@ -72,7 +84,7 @@ def executar(produto, caminho, saida, central=None):
         wb = q.wb
         # ---------------------------------------------------------------- central de teste
         wc = xl.Workbooks.Open(cen, 0)
-        loc = wc.Worksheets('REGISTRO_DE_USUÁRIOS').ListObjects('tb_registro_usuários')
+        loc = tabela_central(wc)
         img_src = next((loc.DataBodyRange.Cells(i, 5) for i in range(1, loc.ListRows.Count + 1)
                         if rich(loc.DataBodyRange.Cells(i, 5))), None)
         for lg, nome, cargo, h, sit in ((TEC, 'QA Técnico Cento e Treze', 'Técnico de Laboratório', pbkdf2(S_TEC), 'ATIVO'),
@@ -133,7 +145,7 @@ def executar(produto, caminho, saida, central=None):
 
         # ---------------------------------------------------------------- P03
         wc = xl.Workbooks.Open(cen, 0)
-        loc = wc.Worksheets('REGISTRO_DE_USUÁRIOS').ListObjects('tb_registro_usuários')
+        loc = tabela_central(wc)
         lr = loc.ListRows.Add()
         lr.Range.Value = (('QA Novo', NOVO, 'Técnico de Laboratório', '', None, '', 'ATIVO'),)
         wc.Save()

@@ -454,6 +454,10 @@ Public Function PainelEncaixar() As String
     Next co
     topo = primeiro.Top                           ' o topo do 1o grafico nao se mexe
     r0 = primeiro.TopLeftCell.Row
+    If ws.Rows(r0).Top < topo - 1.5 Then           ' o 1o grafico comecou DENTRO de uma linha (tela do laboratorio, 11/12/2026:
+        r0 = r0 + 1                                ' a linha do N3 da Hema entrou na faixa, esticou e ficou sob o grafico):
+        topo = ws.Rows(r0).Top                     ' a faixa comeca na linha seguinte e a de cima nao muda
+    End If
     If r0 > PAINEL_FAIXA_FIM Then PainelEncaixar = "LAYOUT|graficos abaixo da faixa": Exit Function
     larg = ws.Range(PAINEL_COL_FIM & "1").Left + ws.Range(PAINEL_COL_FIM & "1").Width
     legenda = ws.Rows(PAINEL_FAIXA_FIM + 1).RowHeight + PAINEL_FOLGA
