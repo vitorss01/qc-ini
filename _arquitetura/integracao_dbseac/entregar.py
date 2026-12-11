@@ -83,6 +83,7 @@ SUITES = ['qa_seguranca.py', 'qa_casos_extremos.py', 'qa_troca_lote.py', 'qa_lot
           'qa_westgard_sequencia.py',                    # ADR-083: Westgard do mesmo nivel na sequencia de ativos
           'qa_adr084.py',                                # ADR-084: status, motivo livre, indicador, calibracao pelo ID
           'qa_adr113.py',                                # ADR-113: profissionais pelo PQ do central, Liberação por corrida
+          'qa_adr114.py',                                # ADR-114: lote 'QC nao monitorado', Insatisfatorio rosa no Painel
           'qa_adr085.py',                                # ADR-085: painel tela unica (acoes no ponto, comentario, Westgard)
           'qa_adr086.py',                                # ADR-086: H3 vazio = todos os lotes do periodo
           'qa_adr087.py',                                # ADR-087: tabela de registros, filtros, CEQ, janelas
@@ -202,6 +203,7 @@ def entregar(produto, modo, testar, pasta, origem=None):
               ('adr107', ['instalar_adr107.py', produto, alvo]),         # ADR-107: CEQ digitado, data, sem teto, provedor
               ('adr108', ['instalar_adr108.py', produto, alvo]),         # ADR-108: mapa do CEQ = analitos; aviso do provedor
               ('adr113', ['instalar_adr113.py', produto, alvo, '--central', os.path.join(RAIZ, ARQ_CENTRAL), '--caminho-vazio']),  # ADR-113: profissionais do central + Liberacao por corrida
+              ('adr114', ['instalar_adr114.py', produto, alvo]),         # ADR-114: lote 'QC nao monitorado', fica no Painel apos inativar
               ('senha_fim', ['rechavear_senha.py', alvo]),      # ADR-108: nenhuma aba fica na senha anterior
               ('blindagem', ['blindar_entrega.py', alvo])]
     for nome, args in passos:

@@ -81,6 +81,8 @@ Private Const LCAD_C_LOTE As Long = 3          ' C  codigo (regLoteCol)
 Private Const LCAD_C_VAL As Long = 4           ' D  validade (regValidadeCol)
 Private Const LCAD_C_ORIG As Long = 5          ' E  origem do cadastro (texto para o usuario)
 Private Const LCAD_C_SOMBRA As Long = 30       ' AD validade registrada (oculta) -- o "antes" da trilha
+Private Const LCAD_C_NAOMON As Long = 7        ' G  "QC não monitorado por esse sistema" (X) -- ADR-114
+Private Const LCAD_C_NMSOMBRA As Long = 31     ' AE marca registrada (oculta) -- o "antes" da trilha da coluna G
 
 ' ============================ CHAVE E LOTE EM ANALISE ============================
 Public Function ChaveLote(ByVal lote As String, ByVal analito As String) As String
@@ -1245,6 +1247,8 @@ Public Function RegistrarLotesRecebidos() As String
             ws.Cells(r, LCAD_C_VAL).ClearContents
             ws.Cells(r, LCAD_C_ORIG).Value = origem
             ws.Cells(r, LCAD_C_SOMBRA).ClearContents
+            ws.Cells(r, LCAD_C_NAOMON).ClearContents      ' ADR-114: lote novo chega monitorado
+            ws.Cells(r, LCAD_C_NMSOMBRA).ClearContents
             ult = r
             nGrav = nGrav + 1
             gravados = gravados & IIf(Len(gravados) > 0, ";", "") & chaves(i)
@@ -1278,14 +1282,22 @@ falha:
     RegistrarLotesRecebidos = "ERRO|" & nE & ": " & sE
 End Function
 
-' Lotes do cadastro sem validade valida. "<n>|<lote1;lote2>" (so leitura).
+' ADR-114 (11/12/2026, pedido do usuario): lote marcado com X na coluna G do cadastro = "QC nao monitorado por esse
+' sistema": a validade deixa de ser cobrada (aviso do login e do ATUALIZAR). So isso -- os resultados do lote continuam
+' na estatistica, no LJ e no Westgard como antes (o lote nao sai do cadastro: a posicao da linha enderessa as stores).
+Public Function NaoMonitorado(ByVal v As Variant) As Boolean
+    On Error Resume Next
+    NaoMonitorado = (UCase$(Trim$(CStr(v))) = "X")
+End Function
+
+' Lotes do cadastro sem validade valida. "<n>|<lote1;lote2>" (so leitura). Lote nao monitorado (G = X) nao conta.
 Public Function LotesSemValidade() As String
     Dim ws As Worksheet, v As Variant, i As Long, n As Long, lista As String
     On Error GoTo fim
     Set ws = ThisWorkbook.Sheets(LCAD_ABA)
-    v = ws.Range(ws.Cells(LCAD_R0, LCAD_C_LOTE), ws.Cells(LCAD_R1, LCAD_C_VAL)).Value
+    v = ws.Range(ws.Cells(LCAD_R0, LCAD_C_LOTE), ws.Cells(LCAD_R1, LCAD_C_NAOMON)).Value
     For i = 1 To UBound(v, 1)
-        If Len(Trim$(CStr(v(i, 1)))) > 0 Then
+        If Len(Trim$(CStr(v(i, 1)))) > 0 And Not NaoMonitorado(v(i, LCAD_C_NAOMON - LCAD_C_LOTE + 1)) Then
             If Not ValidadeOk(v(i, 2)) Then
                 n = n + 1
                 lista = lista & IIf(Len(lista) > 0, ";", "") & Trim$(CStr(v(i, 1)))
@@ -1300,9 +1312,10 @@ Private Function PrimeiraLinhaSemValidade() As Long
     Dim ws As Worksheet, v As Variant, i As Long
     On Error Resume Next
     Set ws = ThisWorkbook.Sheets(LCAD_ABA)
-    v = ws.Range(ws.Cells(LCAD_R0, LCAD_C_LOTE), ws.Cells(LCAD_R1, LCAD_C_VAL)).Value
+    v = ws.Range(ws.Cells(LCAD_R0, LCAD_C_LOTE), ws.Cells(LCAD_R1, LCAD_C_NAOMON)).Value
     For i = 1 To UBound(v, 1)
-        If Len(Trim$(CStr(v(i, 1)))) > 0 And Not ValidadeOk(v(i, 2)) Then
+        If Len(Trim$(CStr(v(i, 1)))) > 0 And Not ValidadeOk(v(i, 2)) _
+           And Not NaoMonitorado(v(i, LCAD_C_NAOMON - LCAD_C_LOTE + 1)) Then
             PrimeiraLinhaSemValidade = LCAD_R0 + i - 1: Exit Function
         End If
     Next i
@@ -1401,6 +1414,48 @@ Public Sub ValidadeEditada(ByVal Target As Range)
 fim:
     RestaurarProtecao ws, prot
     Application.EnableEvents = ev
+End Sub
+
+' ADR-114: Worksheet_Change da Configuracao, coluna G do cadastro (X = QC nao monitorado). Aceita so X ou vazio
+' (colagem passa por cima da validacao de dados) e so em linha com lote; registra na trilha so quando o estado MUDA
+' (o "antes" vem da coluna-sombra AE, oculta). Um aviso por edicao, nao um por celula.
+Public Sub NaoMonitoradoEditado(ByVal Target As Range)
+    Dim ws As Worksheet, alvo As Range, c As Range, lote As String, marcado As Boolean, antes As Boolean
+    Dim prot As Boolean, ev As Boolean, nRuim As Long, nSemLote As Long
+    Set ws = ThisWorkbook.Sheets(LCAD_ABA)
+    Set alvo = Intersect(Target, ws.Range(ws.Cells(LCAD_R0, LCAD_C_NAOMON), ws.Cells(LCAD_R1, LCAD_C_NAOMON)))
+    If alvo Is Nothing Then Exit Sub
+    ev = Application.EnableEvents
+    Application.EnableEvents = False
+    On Error GoTo fim
+    prot = LiberarEscrita(ws)
+    For Each c In alvo.Cells
+        lote = Trim$(CStr(ws.Cells(c.Row, LCAD_C_LOTE).Value))
+        antes = NaoMonitorado(ws.Cells(c.Row, LCAD_C_NMSOMBRA).Value)
+        If Len(Trim$(CStr(c.Value))) > 0 And Not NaoMonitorado(c.Value) Then
+            If antes Then c.Value = "X" Else c.ClearContents    ' valor invalido: volta ao que era
+            nRuim = nRuim + 1
+        ElseIf Len(lote) = 0 Then
+            If Len(Trim$(CStr(c.Value))) > 0 Then nSemLote = nSemLote + 1
+            c.ClearContents                                    ' sem lote na linha: nada a marcar
+            ws.Cells(c.Row, LCAD_C_NMSOMBRA).ClearContents
+        Else
+            marcado = NaoMonitorado(c.Value)
+            If marcado Then c.Value = "X"
+            If marcado <> antes Then
+                ws.Cells(c.Row, LCAD_C_NMSOMBRA).Value = IIf(marcado, "X", Empty)
+                mAuditoria.Auditar mAuditoria.CAT_CONFIG, IIf(marcado, "LOTE_NAO_MONITORADO", "LOTE_MONITORADO"), _
+                    "mLotes", 0, Empty, "", lote, 0, "", IIf(marcado, "", "X"), IIf(marcado, "X", ""), "", "", "", _
+                    "Lote " & lote & IIf(marcado, ": marcado como QC não monitorado por esse sistema (a validade deixa de ser cobrada)", _
+                                                   ": volta a ser monitorado (a validade volta a ser cobrada)")
+            End If
+        End If
+    Next c
+fim:
+    RestaurarProtecao ws, prot
+    Application.EnableEvents = ev
+    If nRuim > 0 Then Avisar "Na coluna 'QC não monitorado por esse sistema' use só X (ou deixe vazio).", vbExclamation
+    If nSemLote > 0 Then Avisar "Só dá para marcar 'QC não monitorado' numa linha que já tem o código do lote.", vbExclamation
 End Sub
 
 ' ============================ ADR-073: CENTRAL DE LIMITES POR LOTE ============================

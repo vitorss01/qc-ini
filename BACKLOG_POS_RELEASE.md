@@ -76,3 +76,11 @@ Achados P3 da revisão adversarial do ADR-113. Nenhum impede o uso.
 | BK-49a | Assinatura "mudou" é recolada a cada ATUALIZAR mesmo quando a imagem não mudou, se a linha mudou de posição | mUsuariosCentral.AtualizarProfissionais | revisão 10/12 (P3); só custo de tempo | comparar pelo login, não pela posição | baixa | baixo |
 | BK-49b | USUARIOS_LEITURA pode apontar para a cópia temporária já apagada depois do ATUALIZAR | mUsuariosCentral | revisão 10/12 (P3); só texto informativo | gravar o caminho do central | baixa | baixo |
 | BK-49d | CAMINHO_USUARIOS só é gravado quando o central não está na pasta do QC | instalar_adr113.py | revisão 10/12 (P3) | gravar sempre | baixa | baixo |
+
+## BK-50 — Pendências do ADR-114 (11/12/2026)
+
+| ID | Melhoria | Componente | Justificativa | Benefício | Prioridade futura | Risco |
+|---|---|---|---|---|---|---|
+| BK-50a | Média/DP como alvo sem sair do Painel (o botão "✎ Média/DP deste lote" abre a aba Analitos) | mApp.IrParametrosDoAnalito / seção de alvos do Painel | o usuário pediu em 11/12 para não mexer agora e decidir depois como quer | registrar alvo sem trocar de aba | média | médio (regra de origem do alvo, ADR-102/111) |
+| BK-50b | Depois de devolver a vista (VoltarVista), religar o vigia de zoom e o AjustarGraficos se a aba ou a pasta tinha mudado | mUI.InativarPontoUI | revisão 11/12 (refutada como defeito; só se o desvio real envolver outra pasta) | gráficos reencaixados após uma troca de janela | baixa | baixo |
+| BK-50c | Estender o rosa do Insatisfatório à aba Estatística (L/M) | instalar_adr101.py | o pedido foi só o Painel | mesma cor nas duas abas | baixa | baixo |

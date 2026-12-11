@@ -176,6 +176,7 @@ laboratório preencher (ADR-075).
 
 - **Um bloco por lote do cadastro.** Lote e validade vêm da Configuração; lote novo ganha o bloco sozinho.
 - **Material do lote** (Configuração, coluna F, ADR-099): soro, urina... (a lista é a das matrizes do de/para).
+- **QC não monitorado por esse sistema** (Configuração, coluna G, ADR-114): escolha **X** no lote que você não acompanha por este sistema e ele deixa de cobrar a data de validade (somem as mensagens do login e do ATUALIZAR). Os resultados do lote continuam no Painel, no LJ e no Westgard. Apagar o X volta a cobrar. Fica na trilha.
   O material vale para TODOS os resultados do lote, do interfaceamento e manuais, a partir do próximo ATUALIZAR; o
   sistema mostra antes quantos resultados mudam e pede confirmação. Vazio = padrão do equipamento. Material fora da
   lista (ex.: líquor) precisa antes de linhas no de/para.
@@ -334,7 +335,7 @@ ficou sem Sigma.
   | 5 < σ < 6 | Excelente | verde |
   | 4 < σ ≤ 5 | Bom | verde-claro |
   | 3 ≤ σ ≤ 4 | Marginal | amarelo |
-  | σ < 3 | Insatisfatório | vermelho-escuro |
+  | σ < 3 | Insatisfatório | Painel: rosa claro com letra escura (ADR-114; o vermelho fica para o REJEITADO do Westgard) · Estatística: vermelho-escuro |
 
   A regra de CQ sugerida segue as mesmas fronteiras: 4,00 usa a do Marginal e 5,00 a do Bom (ADR-104).
 

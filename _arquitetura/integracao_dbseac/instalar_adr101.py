@@ -53,6 +53,10 @@ FAIXAS = [('σ ≥ 6', ['{r}>=6'], 'Excelente — Classe mundial', 'Excelente',
            rgb(255, 235, 156), rgb(156, 87, 0), 3.5),
           ('σ < 3', ['{r}<3'], 'Insatisfatório', 'método mais instável ou tendencioso',
            rgb(192, 0, 0), rgb(255, 255, 255), 2.5)]
+# ADR-114 (11/12/2026, pedido do usuario): no PAINEL o Insatisfatorio (sigma < 3) e rosa claro com letra escura -- o
+# vermelho dava a impressao de REJEITADO (que continua vermelho: Westgard). So a cor; faixas, rotulos e as 5 regras nao
+# mudam. A Estatistica continua com a cor de FAIXAS.
+PAINEL_INSATISF = (rgb(248, 203, 223), rgb(64, 64, 64))
 
 
 def classe_oficial(s):
@@ -142,11 +146,14 @@ def local(ws, f_en):
     return s
 
 
-def cores(ws, alvo, ref):
-    """ADR-103: 5 regras 'expressao' (faixas institucionais, operadores literais) em alvo, pela celula numerica ref."""
+def cores(ws, alvo, ref, insatisf=None):
+    """ADR-103: 5 regras 'expressao' (faixas institucionais, operadores literais) em alvo, pela celula numerica ref.
+    insatisf=(fundo, fonte) troca so a cor da faixa sigma < 3 (ADR-114: Painel em rosa claro)."""
     fcs = ws.Range(alvo).FormatConditions
     fcs.Delete()
-    for _, conds, _, _, fundo, fonte, _ in FAIXAS:
+    for faixa, conds, _, _, fundo, fonte, _ in FAIXAS:
+        if insatisf and faixa == FAIXAS[-1][0]:
+            fundo, fonte = insatisf
         cond = [f'ISNUMBER({ref})'] + [c.format(r=ref) for c in conds]
         fc = fcs.Add(2, None, local(ws, '=AND(' + ','.join(cond) + ')'))     # xlExpression; posicional (ADR-092)
         fc.Interior.Color = fundo
@@ -181,8 +188,8 @@ def painel(wb, nlv, lo, cab):
         m = p.Range(f'{K}{r}').MergeArea                   # em J:K mesclados, e ShrinkToFit em J7:J9 de uma vez junta tudo
         m.ShrinkToFit = True                               # numa celula so (J7:K9) e apaga a classe dos outros niveis
         m.HorizontalAlignment = -4108
-    cores(p, f'I7:I{ult}', '$I7')
-    cores(p, f'{K}7:{K}{ult}', '$I7')
+    cores(p, f'I7:I{ult}', '$I7', PAINEL_INSATISF)
+    cores(p, f'{K}7:{K}{ult}', '$I7', PAINEL_INSATISF)
     # legenda nas linhas 5 a 8, a direita da tabela do Westgard (V..X): os graficos ocupam a LARGURA DA JANELA a partir
     # da linha 9 (Bio) / 10 (Hema) -- mUI.AjustarGraficos --, entao abaixo da linha 8 a legenda ficaria por baixo deles
     # (qa_adr090 V02, 23/11/2026). 6 faixas em 2 linhas x 3 colunas: "faixa · classe · regras sugeridas"
@@ -201,6 +208,8 @@ def painel(wb, nlv, lo, cab):
     # ADR-103: "faixa · classificacao · status · regra de CQ sugerida" (textos literais da regra institucional)
     for i, (faixa, _, cls, st, fundo, fonte, rep_) in enumerate(FAIXAS):
         c = p.Cells(6 + i // 3, 22 + i % 3)
+        if faixa == FAIXAS[-1][0]:
+            fundo, fonte = PAINEL_INSATISF                 # ADR-114
         c.Value = f'{faixa} · {cls} · {st} · {regra_sugerida(lo, cab, rep_)}'
         c.Interior.Color = fundo
         c.Font.Color = fonte
@@ -253,6 +262,12 @@ def cor_o4(wb):
         if '$O$4>=4' in f.replace(' ', ''):
             fc.Modify(2, None, f.replace(' ', '').replace('$O$4>=4', '$O$4>4'))
             MUDANCAS.append('Painel O4: verde só com σ > 4')
+        elif '$O$4<3' in f.replace(' ', ''):           # ADR-114: sigma < 3 no Painel = rosa claro, letra escura
+            fundo, fonte = PAINEL_INSATISF
+            if fc.Font.Color != fonte or fc.Interior.Color != fundo:
+                fc.Font.Color = fonte
+                fc.Interior.Color = fundo
+                MUDANCAS.append('Painel O4: σ < 3 rosa claro')
 
 
 def fumaca(ex, wb, nlv):

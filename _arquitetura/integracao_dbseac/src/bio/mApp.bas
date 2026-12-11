@@ -271,6 +271,8 @@ Public Function CadastrarLote(ByVal cod As String, ByVal validade As String) As 
         ws.Cells(Livre, 30).Value = dtv          ' AD: sombra da validade (ADR-060)
     End If
     ws.Cells(Livre, 5).Value = "manual em " & Format$(Date, "dd/mm/yyyy")
+    ws.Cells(Livre, 7).ClearContents             ' ADR-114: lote novo chega monitorado (G e a sombra AE)
+    ws.Cells(Livre, 31).ClearContents
 restaura:
     nE = Err.Number: sE = Err.Description
     RestaurarProtecao ws, prot

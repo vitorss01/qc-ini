@@ -20,6 +20,10 @@ Private Sub Worksheet_Change(ByVal Target As Range)
     If Not Intersect(Target, Me.Range("F26:F125")) Is Nothing Then
         mMaterialLote.MaterialEditado Target
     End If
+    ' ADR-114: X = QC nao monitorado por esse sistema (a validade deixa de ser cobrada), com trilha
+    If Not Intersect(Target, Me.Range("G26:G125")) Is Nothing Then
+        mLotes.NaoMonitoradoEditado Target
+    End If
     ' ADR-074: lote digitado direto no cadastro ganha o seu bloco na aba Analitos
     If Not Intersect(Target, Me.Range("C26:C125")) Is Nothing Then
         mLotesBlocos.SincronizarBlocos

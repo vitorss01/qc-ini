@@ -877,7 +877,9 @@ End Function
 ' Devolve "OK|<confirmacao>|<segundos>", "CANCELADO|nada mudou", "IGNORADO|<por que>" ou "ERRO|<mensagem>".
 Public Function InativarPontoUI(ByVal nivel As Long, ByVal serie As Long, ByVal ponto As Long) As String
     Dim resp As String, r As String, dif As Double
+    Dim vAba As Object, vLin As Long, vCol As Long
     On Error GoTo falha
+    GuardarVista vAba, vLin, vCol                 ' ADR-114: depois do Salvar o usuario fica no mesmo lugar do Painel
     resp = mRespostaTeste
     mRespostaTeste = ""                           ' o gancho vale uma vez (tambem quando o clique e ignorado)
     If mOcupadoUI Then InativarPontoUI = "IGNORADO|outra inativação em andamento": Exit Function
@@ -895,14 +897,43 @@ Public Function InativarPontoUI(ByVal nivel As Long, ByVal serie As Long, ByVal 
         EncerrarAviso                             ' parou no meio: o "aguarde" nao fica na tela
     End If
     InativarPontoUI = r
+    VoltarVista vAba, vLin, vCol
     Exit Function
 falha:
     r = TXT_FALHA & " (detalhe: " & Err.Description & ")"
     mOcupadoUI = False
     On Error Resume Next
     EncerrarAviso
+    VoltarVista vAba, vLin, vCol
     InativarPontoUI = "ERRO|" & r
 End Function
+
+' ADR-114 (11/12/2026, pedido do usuario): ao terminar a janela de inativar/NC/comentar (Salvar), o usuario continua
+' no Painel, na mesma altura em que estava -- nao vai para a aba onde a informacao foi registrada. Guarda a aba e a
+' rolagem da janela desta pasta antes e devolve depois, so se mudaram (sem eventos: o Worksheet_Activate do Painel
+' faria o encaixe e voltaria a rolagem ao topo).
+Private Sub GuardarVista(ByRef aba As Object, ByRef lin As Long, ByRef col As Long)
+    On Error Resume Next
+    Set aba = Nothing
+    If Not ActiveWorkbook Is ThisWorkbook Then Exit Sub
+    Set aba = ActiveSheet
+    lin = ActiveWindow.ScrollRow
+    col = ActiveWindow.ScrollColumn
+End Sub
+
+Private Sub VoltarVista(ByVal aba As Object, ByVal lin As Long, ByVal col As Long)
+    Dim ev As Boolean
+    On Error Resume Next
+    If aba Is Nothing Then Exit Sub
+    If Not Application.Visible Then Exit Sub                 ' automacao/QA: nada na tela para devolver
+    ev = Application.EnableEvents
+    Application.EnableEvents = False
+    If Not ActiveWorkbook Is ThisWorkbook Then ThisWorkbook.Activate
+    If Not ActiveSheet Is aba Then aba.Activate
+    If lin > 0 And ActiveWindow.ScrollRow <> lin Then ActiveWindow.ScrollRow = lin
+    If col > 0 And ActiveWindow.ScrollColumn <> col Then ActiveWindow.ScrollColumn = col
+    Application.EnableEvents = ev
+End Sub
 
 ' ADR-085 (29/10/2026, pedido do usuario): a janela tem acoes EXPLICITAS, e o texto livre digitado nela e a UNICA
 ' digitacao. Ponto ATIVO: NC (marcar como NAO CONFORME -- fica no grafico como X vermelho), INATIVAR (sai do grafico)
