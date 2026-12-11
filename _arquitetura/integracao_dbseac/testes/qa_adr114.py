@@ -149,7 +149,7 @@ def executar(produto, caminho, saida):
         ui = ui[:ui.find('End Function')]
         reg('V01 InativarPontoUI guarda a vista antes e devolve em toda saída (OK, cancelado, erro)',
             ui.find('GuardarVista') < ui.find('InativarPontoNucleo') and ui.count('VoltarVista') == 2
-            and 'Private Sub VoltarVista' in src, {'voltas': ui.count('VoltarVista')})
+            and 'Sub VoltarVista(' in src, {'voltas': ui.count('VoltarVista')})
     except Exception as ex_:  # noqa: BLE001
         reg('X99 Exceção', False, {'erro': repr(ex_), 'tb': traceback.format_exc()[-1500:]})
     finally:

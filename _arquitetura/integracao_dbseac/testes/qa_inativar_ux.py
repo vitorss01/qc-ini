@@ -293,6 +293,29 @@ def preparar_painel(q):
     cont = collections.Counter(r[ix['ANALITO']] for r in linhas)
     cadastro = [str(x[0] or '').strip() for x in q.espec().Range('A4:A43').Value]
     an_top = next((a for a, _ in cont.most_common() if a in cadastro), None)
+    # lote do Painel recem aberto (ex.: Hema 630911 em 11/12, 12 pontos N1): o caso precisa de >= 14 corridas;
+    # usa o lote com mais resultados (mesmo equipamento) -- a regra testada nao depende do lote
+    n1 = sum(1 for r in linhas if r[ix['ANALITO']] == an_top and str(r[cab.index('NIVEL')]).split('.')[0] == '1')
+    if n1 < 20:
+        ult = {}                                 # o lote anterior (o mais recente fora o do Painel): ainda valido
+        for r in v:
+            if r[ix['PARTICIPA_ESTATISTICA']] == SIM and (eq_pai is None or r[ix['EQUIPAMENTO']] == eq_pai) \
+                    and r[ix['DATA']] is not None:
+                lt = str(r[ix['LOTE']])
+                d = r[ix['DATA']].replace(tzinfo=None)
+                ult[lt] = max(ult.get(lt, d), d)
+        alt = next((lt for lt, _ in sorted(ult.items(), key=lambda x: x[1], reverse=True) if lt != lote_an), None)
+        if alt:
+            pai0 = q.ws('Painel')
+            pai0.Unprotect(ii.SENHA)
+            q.ex.xl.EnableEvents = True
+            pai0.Range('H3').Value = "'" + alt
+            q.ex.esperar()
+            lote_an = alt
+            linhas = [r for r in v if str(r[ix['LOTE']]) == lote_an and r[ix['PARTICIPA_ESTATISTICA']] == SIM
+                      and (eq_pai is None or r[ix['EQUIPAMENTO']] == eq_pai)]
+            cont = collections.Counter(r[ix['ANALITO']] for r in linhas)
+            an_top = next((a for a, _ in cont.most_common() if a in cadastro), None)
     dts = [r[ix['DATA']] for r in linhas if r[ix['ANALITO']] == an_top]
     if dts:
         q.ex.xl.EnableEvents = False
