@@ -912,7 +912,7 @@ End Function
 ' no Painel, na mesma altura em que estava -- nao vai para a aba onde a informacao foi registrada. Guarda a aba e a
 ' rolagem da janela desta pasta antes e devolve depois, so se mudaram (sem eventos: o Worksheet_Activate do Painel
 ' faria o encaixe e voltaria a rolagem ao topo).
-Private Sub GuardarVista(ByRef aba As Object, ByRef lin As Long, ByRef col As Long)
+Public Sub GuardarVista(ByRef aba As Object, ByRef lin As Long, ByRef col As Long)
     On Error Resume Next
     Set aba = Nothing
     If Not ActiveWorkbook Is ThisWorkbook Then Exit Sub
@@ -921,7 +921,7 @@ Private Sub GuardarVista(ByRef aba As Object, ByRef lin As Long, ByRef col As Lo
     col = ActiveWindow.ScrollColumn
 End Sub
 
-Private Sub VoltarVista(ByVal aba As Object, ByVal lin As Long, ByVal col As Long)
+Public Sub VoltarVista(ByVal aba As Object, ByVal lin As Long, ByVal col As Long)
     Dim ev As Boolean
     On Error Resume Next
     If aba Is Nothing Then Exit Sub

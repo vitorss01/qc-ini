@@ -204,6 +204,7 @@ def entregar(produto, modo, testar, pasta, origem=None):
               ('adr108', ['instalar_adr108.py', produto, alvo]),         # ADR-108: mapa do CEQ = analitos; aviso do provedor
               ('adr113', ['instalar_adr113.py', produto, alvo, '--central', os.path.join(RAIZ, ARQ_CENTRAL), '--caminho-vazio']),  # ADR-113: profissionais do central + Liberacao por corrida
               ('adr114', ['instalar_adr114.py', produto, alvo]),         # ADR-114: lote 'QC nao monitorado', fica no Painel apos inativar
+              ('adr115', ['instalar_adr115.py', produto, alvo]),         # ADR-115: Media/DP fica no Painel, Violacao amarelo/preto, materiais, colunas Bio
               ('senha_fim', ['rechavear_senha.py', alvo]),      # ADR-108: nenhuma aba fica na senha anterior
               ('blindagem', ['blindar_entrega.py', alvo])]
     for nome, args in passos:

@@ -47,6 +47,12 @@ Public Function MatrizesPermitidas() As String
         End If
     End If
     k = Chave(mIntegracao.Cfg("MATRIZ_PADRAO")): If Len(k) > 0 Then d(k) = 1
+    ' ADR-115: MATERIAIS_EXTRAS (tblConfigIntegracao, "A;B") -- so onde o de/para tem MATRIZ vazia (curinga, Hema):
+    ' o analito casa em qualquer matriz e o lote nao sai do catalogo. Na Bio as matrizes novas entram pelo de/para.
+    v = Split(mIntegracao.Cfg("MATERIAIS_EXTRAS"), ";")
+    For i = 0 To UBound(v)
+        k = Chave(v(i)): If Len(k) > 0 Then d(k) = 1
+    Next i
     On Error GoTo 0
     For Each v In d.Keys
         s = s & IIf(Len(s) > 0, ";", "") & v

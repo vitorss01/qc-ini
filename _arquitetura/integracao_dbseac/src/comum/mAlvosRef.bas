@@ -814,8 +814,11 @@ End Sub
 ' ============================ APLICAR ALVOS AO LOTE ============================
 ' Botao "Aplicar Alvos ao Lote".
 Public Sub AplicarAlvosAoLote()
-    Dim r As String
+    ' ADR-115 (11/12, pedido do usuario): gravar a Media/DP e continuar no Painel, na mesma rolagem
+    Dim r As String, vAba As Object, vLin As Long, vCol As Long
+    mUI.GuardarVista vAba, vLin, vCol
     r = AplicarAlvos()
+    mUI.VoltarVista vAba, vLin, vCol
 End Sub
 
 ' Nucleo do botao (o QA chama este, com DefinirRespostasTeste). "OK|niveis gravados|campos alterados|condicoes",
@@ -1162,6 +1165,14 @@ End Function
 ' periodo sao os da secao (B98, E98, G98), os mesmos para todos. Cada analito e apurado e gravado pelo MESMO nucleo do
 ' botao de um analito (AplicarAlvos com anLote), com os seus proprios resultados -- nunca a Media/DP de outro.
 Public Sub AplicarAlvosVariosUI()
+    ' ADR-115: idem, no botao de varios analitos
+    Dim vAba As Object, vLin As Long, vCol As Long
+    mUI.GuardarVista vAba, vLin, vCol
+    AplicarAlvosVariosNucleoUI
+    mUI.VoltarVista vAba, vLin, vCol
+End Sub
+
+Private Sub AplicarAlvosVariosNucleoUI()
     Dim f As Object, lista As String, r As String
     If Not SecaoInstalada() Then Exit Sub
     On Error GoTo semJanela
