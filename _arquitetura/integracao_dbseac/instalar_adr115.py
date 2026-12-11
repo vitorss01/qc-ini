@@ -20,6 +20,7 @@ import xlh  # noqa: E402
 import pqlib  # noqa: E402
 import instalar_integracao as ii  # noqa: E402
 import codigo_atual  # noqa: E402
+import instalar_adr099 as a099  # noqa: E402
 from instalar_seguranca_usuarios import foto_protecao, devolver_protecao  # noqa: E402
 
 MUD = []
@@ -125,6 +126,13 @@ def conferir_materiais(ex, wb, produto):
     log(f'   ok: materiais {lista}')
 
 
+def conferir_lista(ex, wb, produto):
+    f1 = str(wb.Worksheets('Configuração').Range('F26').Validation.Formula1).upper()
+    if FLUIDO not in f1 or (produto == 'Bioquimica' and 'SANGUE' not in f1):
+        raise SystemExit(f'fumaca: lista do Material sem os novos ({f1}) -- nada foi salvo')
+    log(f'   ok: lista do Material {f1}')
+
+
 def colunas_bio(wb):
     ws = wb.Worksheets('Painel')
     for c, w in LARG_BIO.items():
@@ -158,6 +166,8 @@ def main(produto, caminho, salvar=True):
         log('3. materiais')
         materiais(wb, produto)
         conferir_materiais(ex, wb, produto)
+        a099.coluna(wb, ex)                      # lista suspensa da Configuração!F26:F125 com os materiais novos
+        conferir_lista(ex, wb, produto)
         if produto == 'Bioquimica':
             log('4. Painel: colunas A e N')
             colunas_bio(wb)
