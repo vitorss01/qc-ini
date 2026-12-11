@@ -1534,11 +1534,19 @@ def _e11(ctx, fin0):
     # Sem esta prova, um L PARADO passaria no E11b como "igual a S0"
     l0, l1, l2 = sigma_n1(s0['estat']), sigma_n1(s1['estat']), sigma_n1(s2['estat'])
     pre_f = ctx.sigma_e11 is not None and eh_num(l0)
-    reg('E11f Sigma (Estatística!L, CV pooled de N meses -- ADR-071) acompanha o refresh: com o extremo ATIVO dentro '
-        'da janela (S1) o Sigma do nível 1 MUDA e, inativado (S2), volta ao de S0'
+    # ADR-071 (mIncerteza.MU_N_LOTE_MIN = 20): lote com n < 20 no nivel fica FORA do CV pooled. Lote do Painel recem
+    # aberto (ex.: 630911 em 11/12, 12 ativos no N1): o extremo nao entra no Sigma e o certo e L PARADO nos tres estados
+    n_lote = sum(1 for r in fin0 if up(r['ANALITO']) == aA.upper() and cstr(r['LOTE']).strip() == lote
+                 and iint(r['NIVEL']) == 1 and r['STATUS_ANALITICO'] == 'ATIVO')
+    lote_no_pool = n_lote + 1 >= 20
+    reg('E11f Sigma (Estatística!L, CV pooled de N meses -- ADR-071) acompanha o refresh: '
+        + ('com o extremo ATIVO dentro da janela (S1) o Sigma do nível 1 MUDA e, inativado (S2), volta ao de S0'
+           if lote_no_pool else
+           f'lote com n={n_lote}+1 < 20 no nível 1 fica fora do CV pooled -- o Sigma NÃO muda em S1 nem em S2')
         + ('' if pre_f else ' -- pré-condição ausente: ADR-071 não instalado ou Sigma sem número no analito'),
-        pre_f and eh_num(l1) and not perto(l1, l0) and perto(l2, l0),
-        {'analito': aA, 'sigma_S0_S1_S2': [l0, l1, l2], 'meses_antes_usados': ctx.sigma_e11,
+        pre_f and eh_num(l1) and perto(l2, l0) and ((not perto(l1, l0)) if lote_no_pool else perto(l1, l0)),
+        {'analito': aA, 'n_lote_N1_ativos_S0': n_lote, 'lote_no_pool': lote_no_pool,
+         'sigma_S0_S1_S2': [l0, l1, l2], 'meses_antes_usados': ctx.sigma_e11,
          'janela': [q.ws('Estatística').Range('N11').Text, q.ws('Estatística').Range('AI11').Text]})
     # ---- S3 (A): LJ = NAO; no mesmo refresh entra o extremo B (outro analito, outra serie)
     ctx.cel(TB_INAT, COL_LJ, rIA).Value = False
