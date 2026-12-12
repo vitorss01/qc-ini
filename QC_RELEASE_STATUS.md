@@ -3,6 +3,12 @@
 Documento de acompanhamento do fechamento de versão. **Ler no início de toda sessão; atualizar no fim.** Mantido pelo
 `qc-release-manager` (`.claude/agents/qc-release-manager.md`, procedimento `/qc-release`).
 
+> **11–12/12/2026 — ADR-113, 114 e 115 EM PRODUÇÃO nos dois (pedidos do usuário):**
+> - **ADR-113+114:** Bio `8bf2e6a2…` em 11/12 15:18 (backup `_backup_pre_integracao_2026-12-11_1518`); Hema `2acb7f8a…` em 11/12 16:42 por `trocar_producao.py` (29 suítes OK; backup `_backup_pre_integracao_2026-12-11_1642`).
+> - **ADR-115** (Média/DP fica no Painel; Violação amarelo/preto; materiais Bio SORO/URINA/SANGUE/FLUIDO BIOLÓGICO e Hema +FLUIDO BIOLÓGICO; Bio Painel colunas A/N): Hema `77921dc6…` em 12/12 00:16 (backup `_backup_pre_integracao_2026-12-12_0016`); Bio `53733aeb…` em 12/12 00:18 por `trocar_producao.py` (25 suítes OK; backup `_backup_pre_integracao_2026-12-12_0018`). Código `a6ee0ff`.
+> - **Testes corrigidos (dependiam da data/dados, produto inalterado):** qa_etl E11f e qa_inativar_ux (lote do Painel 630911 recém-aberto, n<20); qa_adr114 V01. Reexecuções isoladas por ambiente: qa_graficos G03 (zoom 130%), qa_adr105 T14 (1,02 s vs 1 s), qa_etl E15 (dados novos do DB_SEAC no meio do teste).
+> - **Falta (usuário):** senhas dos profissionais no central (LIBERAR → REDEFINIR SENHA → BLOQUEAR → ATUALIZAR PROFISSIONAIS); conferir na tela o "fica no Painel" (inativar e Média/DP).
+
 > **10/12/2026 (noite) — ADR-113 (pedido do usuário), commit `05056f3`:**
 > - **O que muda:** a aba Usuarios vira "Profissionais Registrados", uma cópia do `tb_registro_usuários` do central (Power Query + imagens), atualizada pelo botão ATUALIZAR PROFISSIONAIS. A Liberação passa a ser por corrida: INICIADO (técnico) e FINALIZADO (analista/ADM), com nome completo, data e hora e assinatura, por duplo clique com login e senha. No central: LIBERAR do ADM, REDEFINIR SENHA sem a senha antiga, abas protegidas e coluna ASSINATURA livre.
 > - **Central em produção:** `7681147fd5bdb30e` às 18:12 (backup `_backup_pre_adr113b_2026-12-10_1812`; antes: `7915f1dd`, backup `_backup_pre_adr113_2026-12-10_1436`).

@@ -123,3 +123,9 @@ qa_adr103 21/0, qa_linhas_alvo 10/0. A Bioquímica recebe no próximo gate (qa_a
   sha conferido depois da troca.
 - Bio: havia um `~$QC_Bioquimica.xlsm` de 17/11, mais antigo que a produção. É sobra de sessão antiga, e o arquivo não
   estava aberto (teste rename/r+b).
+
+## 11–12/12/2026 — ADR-113, 114, 115
+
+- ADR-113+114: Bio `8bf2e6a22a286f83` (11/12 15:18, backup `_backup_pre_integracao_2026-12-11_1518`); Hema `2acb7f8acf576622` (11/12 16:42, trocar_producao, backup `_backup_pre_integracao_2026-12-11_1642`).
+- ADR-115: Hema `77921dc6fa8d6687` (12/12 00:16, backup `_backup_pre_integracao_2026-12-12_0016`); Bio `53733aeb9dba6013` (12/12 00:18, trocar_producao, backup `_backup_pre_integracao_2026-12-12_0018`). Código `a6ee0ff`.
+- ATUALIZAR na Bio em 11/12 10:01 (aplicar_atualizar equivalente; backup `_backup_pre_atualizar_2026-12-11_1001`), sha `628096323fcacf75`.
